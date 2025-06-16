@@ -239,11 +239,18 @@ class BeamProfile(Box):
         if self.size.index(0.0) == 1 and field == "H":
             field_vals *= -1
 
+        k0 = 2 * np.pi * np.array(self.freqs) / C_0 * background_n
+        factor = np.exp(-1j * y_mesh[:, :, :, None] * np.sin(self.angle_theta) * k0[None, None, None, :])
+        print((3, Nx, Ny, Nz, len(self.freqs)))
+        print(np.shape(field_vals))
+        print(np.shape(factor))
+
         # Reshape to (3, Nx, Ny, Nz, num_freqs)
-        return np.reshape(field_vals, (3, Nx, Ny, Nz, len(self.freqs)))
+        return np.reshape(field_vals, (3, Nx, Ny, Nz, len(self.freqs))) * factor[None, :, :, :, :]
 
     def _rotate_points_z(self, points: Numpy, background_n: Numpy) -> Numpy:
         """Rotate points to new coordinates where z is the propagation axis."""
+        # return points
         points_prop_z = self.rotate_points(points, [0, 0, 1], -self.angle_phi)
         points_prop_z = self.rotate_points(points_prop_z, [0, 1, 0], -self.angle_theta)
         return points_prop_z
