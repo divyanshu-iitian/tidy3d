@@ -368,7 +368,7 @@ def test_sweep(sweep_method, monkeypatch):
     assert non_td_sweep1.values == non_td_sweep2.values
 
     # Test that tuple output from pre is not accepted
-    with pytest.raises(ValueError):
+    with pytest.raises(TypeError):
         non_td_tuple_failure = design_space.run(float_non_td_tuple_pre, float_non_td_post)
 
     # Ensure output of list and dict pre funcs is the same
