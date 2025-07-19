@@ -77,7 +77,7 @@ def ndarray_encoder(val):
 
 def _get_valid_extension(fname: str) -> str:
     """Return the file extension from fname, validated to accepted ones."""
-    valid_extensions = [".json", ".yaml", ".hdf5", ".h5", ".hdf5.gz"]
+    valid_extensions = [".json", ".yaml", ".hdf5", ".h5", ".hdf5.gz", ".zarr"]
     extensions = [s.lower() for s in pathlib.Path(fname).suffixes[-2:]]
     if len(extensions) == 0:
         raise FileError(f"File '{fname}' missing extension.")
@@ -310,7 +310,7 @@ class Tidy3dBaseModel(pydantic.BaseModel):
     def from_file(
         cls, fname: str, group_path: Optional[str] = None, **parse_obj_kwargs
     ) -> Tidy3dBaseModel:
-        """Loads a :class:`Tidy3dBaseModel` from .yaml, .json, .hdf5, or .hdf5.gz file.
+        """Loads a :class:`Tidy3dBaseModel` from .yaml, .json, .hdf5, .hdf5.gz, or .zarr file.
 
         Parameters
         ----------
@@ -336,7 +336,7 @@ class Tidy3dBaseModel(pydantic.BaseModel):
 
     @classmethod
     def dict_from_file(cls, fname: str, group_path: Optional[str] = None) -> dict:
-        """Loads a dictionary containing the model from a .yaml, .json, .hdf5, or .hdf5.gz file.
+        """Loads a dictionary containing the model from a .yaml, .json, .hdf5, .hdf5.gz, or .zarr file.
 
         Parameters
         ----------
@@ -359,10 +359,12 @@ class Tidy3dBaseModel(pydantic.BaseModel):
         kwargs = {"fname": fname}
 
         if group_path is not None:
-            if extension == ".hdf5" or extension == ".hdf5.gz":
+            if extension in [".hdf5", ".hdf5.gz", ".zarr"]:
                 kwargs["group_path"] = group_path
             else:
-                log.warning("'group_path' provided, but this feature only works with hdf5 files.")
+                log.warning(
+                    "'group_path' provided, but this feature only works with hdf5 and zarr files."
+                )
 
         converter = {
             ".json": cls.dict_from_json,
@@ -370,16 +372,17 @@ class Tidy3dBaseModel(pydantic.BaseModel):
             ".hdf5": cls.dict_from_hdf5,
             ".hdf5.gz": cls.dict_from_hdf5_gz,
             ".h5": cls.dict_from_hdf5,
+            ".zarr": cls.dict_from_zarr,
         }[extension]
         return converter(**kwargs)
 
     def to_file(self, fname: str) -> None:
-        """Exports :class:`Tidy3dBaseModel` instance to .yaml, .json, or .hdf5 file
+        """Exports :class:`Tidy3dBaseModel` instance to .yaml, .json, .hdf5, .hdf5.gz, or .zarr file
 
         Parameters
         ----------
         fname : str
-            Full path to the .yaml or .json file to save the :class:`Tidy3dBaseModel` to.
+            Full path to the file to save the :class:`Tidy3dBaseModel` to.
 
         Example
         -------
@@ -392,6 +395,7 @@ class Tidy3dBaseModel(pydantic.BaseModel):
             ".yaml": self.to_yaml,
             ".hdf5": self.to_hdf5,
             ".hdf5.gz": self.to_hdf5_gz,
+            ".zarr": self.to_zarr,
         }[extension]
         return converter(fname=fname)
 
@@ -845,6 +849,228 @@ class Tidy3dBaseModel(pydantic.BaseModel):
             compress_file_to_gzip(decompressed, fname)
         finally:
             os.unlink(decompressed)
+
+    def to_zarr(self, fname: str, custom_encoders: Optional[list[Callable]] = None) -> None:
+        """Exports :class:`Tidy3dBaseModel` instance to .zarr file.
+
+        Parameters
+        ----------
+        fname : str
+            Full path to the .zarr file to save the :class:`Tidy3dBaseModel` to.
+        custom_encoders : List[Callable]
+            List of functions accepting (fname: str, group_path: str, value: Any) that take
+            the ``value`` supplied and write it to the zarr ``fname`` at ``group_path``.
+
+        Example
+        -------
+        >>> simulation.to_zarr(fname='folder/sim.zarr') # doctest: +SKIP
+        """
+        from tidy3d.compat import import_zarr
+
+        zarr = import_zarr()
+
+        store = zarr.open_group(fname, mode="w")
+
+        # store JSON string as attribute
+        json_str = self._json_string
+        # split large JSON strings if needed (similar to HDF5 approach)
+        if len(json_str) <= MAX_STRING_LENGTH:
+            store.attrs[JSON_TAG] = json_str
+        else:
+            # store in chunks if too large
+            for ind in range(ceil(len(json_str) / MAX_STRING_LENGTH)):
+                ind_start = int(ind * MAX_STRING_LENGTH)
+                ind_stop = min(int(ind + 1) * MAX_STRING_LENGTH, len(json_str))
+                store.attrs[self._json_string_key(ind)] = json_str[ind_start:ind_stop]
+
+        def add_data_to_zarr(data_dict: dict, group_path: str = "") -> None:
+            """For every DataArray item in dictionary, write to zarr group."""
+
+            for key, value in data_dict.items():
+                # append the key to the path
+                subpath = f"{group_path}/{key}"
+
+                if custom_encoders:
+                    for custom_encoder in custom_encoders:
+                        custom_encoder(fname=store, group_path=subpath, value=value)
+
+                # write DataArrays to zarr
+                if isinstance(value, xr.DataArray):
+                    value.to_zarr(fname=store, group_path=subpath)
+
+                # if a tuple, assign each element a unique key
+                if isinstance(value, (list, tuple)):
+                    value_dict = self.tuple_to_dict(tuple_values=value)
+                    add_data_to_zarr(data_dict=value_dict, group_path=subpath)
+
+                # if a dict, recurse
+                elif isinstance(value, dict):
+                    add_data_to_zarr(data_dict=value, group_path=subpath)
+
+        add_data_to_zarr(data_dict=self.dict())
+
+    @classmethod
+    def dict_from_zarr(
+        cls, fname: str, group_path: str = "", custom_decoders: Optional[list[Callable]] = None
+    ) -> dict:
+        """Loads a dictionary containing the model contents from a .zarr file.
+
+        Parameters
+        ----------
+        fname : str
+            Full path to the .zarr file to load the :class:`Tidy3dBaseModel` from.
+        group_path : str, optional
+            Path to a group inside the file to selectively load a sub-element of the model only.
+        custom_decoders : List[Callable]
+            List of functions accepting
+            (fname: str, group_path: str, model_dict: dict, key: str, value: Any) that store the
+            value in the model dict after a custom decoding.
+
+        Returns
+        -------
+        dict
+            Dictionary containing the model.
+
+        Example
+        -------
+        >>> sim_dict = Simulation.dict_from_zarr(fname='folder/sim.zarr') # doctest: +SKIP
+        """
+        from tidy3d.compat import import_zarr
+
+        zarr = import_zarr()
+
+        def is_data_array(value: Any) -> bool:
+            """Whether a value is supposed to be a data array based on the contents."""
+            return isinstance(value, str) and value in DATA_ARRAY_MAP
+
+        def load_data_from_zarr(store: Any, group_path: str = "") -> dict:
+            """Recursively load the model dictionary from zarr store."""
+
+            # if the group_path is specified, grab the data from that sub-group
+            if group_path:
+                sub_group = store[group_path]
+            else:
+                sub_group = store
+
+            # load json string from attributes (handle chunked strings)
+            # always check for chunked strings since _json_string_key(0) returns JSON_TAG
+            json_str = ""
+            ind = 0
+            while True:
+                key = cls._json_string_key(ind)
+                if key not in sub_group.attrs:
+                    break
+                json_str += sub_group.attrs[key]
+                ind += 1
+
+            # convert to dictionary
+            model_dict = json.loads(json_str)
+
+            def load_data_from_zarr_in_dict(data_dict: dict, group_path: str = "") -> None:
+                """For every DataArray type element in dictionary, load zarr data."""
+
+                for key, value in data_dict.items():
+                    # append the key to the path
+                    subpath = f"{group_path}/{key}"
+
+                    if custom_decoders:
+                        for custom_decoder in custom_decoders:
+                            custom_decoder(
+                                fname=fname,
+                                group_path=subpath,
+                                model_dict=data_dict,
+                                key=key,
+                                value=value,
+                            )
+
+                    # if a DataArray, replace its value with loaded data
+                    if is_data_array(value):
+                        data_array_type = DATA_ARRAY_MAP[value]
+                        data_dict[key] = data_array_type.from_zarr(fname=fname, group_path=subpath)
+
+                    # if a tuple, recurse
+                    elif isinstance(value, (list, tuple)):
+                        value_dict = cls.tuple_to_dict(tuple_values=value)
+                        load_data_from_zarr_in_dict(data_dict=value_dict, group_path=subpath)
+
+                        # handle case of nested list of DataArray elements
+                        val_tuple = list(value_dict.values())
+                        for ind, (model_item, value_item) in enumerate(
+                            zip(data_dict[key], val_tuple)
+                        ):
+                            if is_data_array(model_item):
+                                data_dict[key][ind] = value_item
+
+                    # if a dict, recurse
+                    elif isinstance(value, dict):
+                        load_data_from_zarr_in_dict(data_dict=value, group_path=subpath)
+
+                return data_dict
+
+            # get sub-model if group_path is specified
+            group_path_full = cls._construct_group_path(group_path)
+            model_dict = cls.get_sub_model(group_path=group_path_full, model_dict=model_dict)
+            load_data_from_zarr_in_dict(data_dict=model_dict, group_path=group_path_full)
+            return model_dict
+
+        store = zarr.open_group(fname, mode="r")
+        return load_data_from_zarr(store, group_path="")
+
+    @classmethod
+    def from_zarr(
+        cls,
+        fname: str,
+        group_path: str = "",
+        custom_decoders: Optional[list[Callable]] = None,
+        **parse_obj_kwargs,
+    ) -> Tidy3dBaseModel:
+        """Loads :class:`Tidy3dBaseModel` instance from .zarr file.
+
+        Parameters
+        ----------
+        fname : str
+            Full path to the .zarr file to load the :class:`Tidy3dBaseModel` from.
+        group_path : str, optional
+            Path to a group inside the file to selectively load a sub-element of the model only.
+        custom_decoders : List[Callable]
+            List of functions accepting
+            (fname: str, group_path: str, model_dict: dict, key: str, value: Any) that store the
+            value in the model dict after a custom decoding.
+        **parse_obj_kwargs
+            Keyword arguments passed to either pydantic's ``parse_obj`` function when loading model.
+
+        Returns
+        -------
+        :class:`Tidy3dBaseModel`
+            Instance of :class:`Tidy3dBaseModel` loaded from file.
+
+        Example
+        -------
+        >>> simulation = Simulation.from_zarr(fname='folder/sim.zarr') # doctest: +SKIP
+        """
+        group_path = cls._construct_group_path(group_path)
+        model_dict = cls.dict_from_zarr(
+            fname=fname, group_path=group_path, custom_decoders=custom_decoders
+        )
+        return cls.parse_obj(model_dict, **parse_obj_kwargs)
+
+    def dict_to_zarr(self, fname: str, custom_encoders: Optional[list[Callable]] = None) -> None:
+        """Exports :class:`Tidy3dBaseModel` dictionary to .zarr file.
+
+        Parameters
+        ----------
+        fname : str
+            Full path to the .zarr file to save the dict to.
+        custom_encoders : List[Callable]
+            List of functions accepting (fname: str, group_path: str, value: Any) that take
+            the ``value`` supplied and write it to the zarr ``fname`` at ``group_path``.
+
+        Example
+        -------
+        >>> simulation.dict_to_zarr(fname='folder/sim.zarr') # doctest: +SKIP
+        """
+        # just call to_zarr since it already exports the dictionary
+        self.to_zarr(fname=fname, custom_encoders=custom_encoders)
 
     def __lt__(self, other):
         """define < for getting unique indices based on hash."""

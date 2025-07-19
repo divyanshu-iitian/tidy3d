@@ -232,7 +232,7 @@ class DataArray(xr.DataArray):
         sub_group = f_handle.create_group(group_path)
         sub_group[DATA_ARRAY_VALUE_NAME] = get_static(self.data)
         for key, val in self.coords.items():
-            if val.dtype == "<U1":
+            if val.dtype == "<U1" or val.dtype.kind == "U":
                 sub_group[key] = val.values.tolist()
             else:
                 sub_group[key] = val
@@ -257,6 +257,72 @@ class DataArray(xr.DataArray):
                 f"'DataArray' objects must be written to '.hdf5' format. Given filename of {fname}."
             )
         return cls.from_hdf5(fname=fname, group_path=group_path)
+
+    def to_zarr(self, fname: Union[str, Any], group_path: str) -> None:
+        """Save an xr.DataArray to the zarr file or group with a given path to the group."""
+        from tidy3d.compat import import_zarr
+
+        zarr = import_zarr()
+
+        # file name passed
+        if isinstance(fname, str):
+            store = zarr.open_group(fname, mode="w")
+            self.to_zarr_handle(z_handle=store, group_path=group_path)
+
+        # zarr group passed
+        else:
+            self.to_zarr_handle(z_handle=fname, group_path=group_path)
+
+    def to_zarr_handle(self, z_handle: Any, group_path: str) -> None:
+        """Save an xr.DataArray to the zarr group handle with a given path to the group."""
+
+        sub_group = z_handle.create_group(group_path)
+
+        # store the array data
+        data_values = get_static(self.data)
+        sub_group[DATA_ARRAY_VALUE_NAME] = data_values
+
+        # store coordinates
+        for key, val in self.coords.items():
+            if val.dtype == "<U1" or val.dtype.kind == "U":
+                # convert strings to UTF-8 bytes to avoid Zarr v3 warnings
+                # we'll decode them back when loading
+                string_bytes = [s.encode("utf-8") for s in val.values]
+                max_len = max(len(b) for b in string_bytes) if string_bytes else 1
+                sub_group[key] = np.array(string_bytes, dtype=f"S{max_len}")
+            else:
+                sub_group[key] = val.values
+
+    @classmethod
+    def from_zarr(cls, fname: str, group_path: str) -> Self:
+        """Load a DataArray from a zarr file with a given path to the group."""
+        from tidy3d.compat import import_zarr
+
+        zarr = import_zarr()
+        store = zarr.open_group(fname, mode="r")
+        sub_group = store[group_path]
+
+        # load values
+        values = np.array(sub_group[DATA_ARRAY_VALUE_NAME])
+
+        # load coordinates
+        coords = {}
+        for dim in cls._dims:
+            if dim in sub_group:
+                coord_data = np.array(sub_group[dim])
+                # handle byte strings (S* dtypes) - decode back to strings
+                if coord_data.dtype.kind == "S":
+                    coords[dim] = [item.decode("utf-8") for item in coord_data]
+                # handle object arrays (strings) from older versions
+                elif coord_data.dtype == "O":
+                    coords[dim] = [
+                        byte_string.decode() if isinstance(byte_string, bytes) else byte_string
+                        for byte_string in coord_data.tolist()
+                    ]
+                else:
+                    coords[dim] = coord_data
+
+        return cls(values, coords=coords, dims=cls._dims)
 
     def __hash__(self) -> int:
         """Generate hash value for a :class:`.DataArray` instance, needed for custom components."""

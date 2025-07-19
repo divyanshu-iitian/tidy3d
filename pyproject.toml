@@ -66,6 +66,7 @@ pytest-cov = "^6.0.0"
 pytest-env = "^1.1.5"
 tox = { version = "*", optional = true }
 diff-cover = { version = "*", optional = true }
+zarr = { version = "^3", markers = "python_version >= '3.11'" }
 
 # gdstk
 gdstk = { version = ">=0.9.49", optional = true }
@@ -178,7 +179,9 @@ dev = [
   'devsim',
   'cma',
   'diff-cover',
-  "openpyxl"
+  "openpyxl",
+  'diff-cover',
+  'zarr'
 ]
 docs = [
   "jupyter",
@@ -215,6 +218,7 @@ scikit-rf = ["scikit-rf"]
 trimesh = ["trimesh", "networkx", "rtree"]
 vtk = ["vtk"]
 ruff = ["ruff"]
+zarr = ["zarr"]
 heatcharge = ["trimesh", "vtk", "devsim"]
 # plugins with extra deps
 adjoint = ["jaxlib", "jax"]
