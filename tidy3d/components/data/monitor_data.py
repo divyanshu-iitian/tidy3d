@@ -1163,9 +1163,14 @@ class ElectromagneticFieldData(AbstractFieldData, ElectromagneticFieldDataset, A
         else:
             freq = freq.item()
 
-        mode_area = mode_area.interp(f=freq)
-        e_x = e_x.interp(f=freq)
-        e_y = e_y.interp(f=freq)
+        # If the data has just one frequency, avoid Nans at the interpolation
+        if len(e_x.f) > 1:
+            mode_area = mode_area.interp(f=freq)
+            e_x = e_x.interp(f=freq)
+            e_y = e_y.interp(f=freq)
+        else:
+            e_x = e_x.isel(f=0, drop=True)
+            e_y = e_y.isel(f=0, drop=True)
 
         # If the data is ModeData, choose one of the modes to save
         if "mode_index" in e_x.coords:
@@ -1241,7 +1246,7 @@ class ElectromagneticFieldData(AbstractFieldData, ElectromagneticFieldDataset, A
             )
             fout.write(struct.pack("<8d", 0, 0, 0, 0, 0, 0, 0, 0))  # unused values
             for e in (e_x, e_y):
-                e_flat = e.values.flatten(order="C")
+                e_flat = e.values.flatten(order="F")
                 # Interweave real and imaginary parts
                 e_values = np.ravel(np.column_stack((e_flat.real, e_flat.imag)))
                 fout.write(struct.pack(f"<{2 * n_x * n_y}d", *e_values))
@@ -3448,7 +3453,13 @@ class DiffractionData(AbstractFieldProjectionData):
         k0 = 2 * np.pi * freq0 / C_0
         bck_eps = self.medium.eps_model(freq0)
         grad_const = 0.5 * k0 / np.sqrt(bck_eps) * np.cos(angle_theta)
-        src_amp = 1j * grad_const * amp_complex
+
+        normal_factor = 1.0 if (self.monitor.normal_dir == "+") else -1.0
+        src_amp = 1j * grad_const * amp_complex * normal_factor
+        # the angular direction for sources and monitors when the normal is "-"
+        # differs by a sign, so we need to flip the angle here when the normal
+        # is "-"
+        src_angle_theta = normal_factor * angle_theta
 
         # construct plane wave source
         adj_src = PlaneWave(
@@ -3461,7 +3472,7 @@ class DiffractionData(AbstractFieldProjectionData):
                 fwidth=fwidth,
             ),
             direction=self.flip_direction(monitor.normal_dir),
-            angle_theta=angle_theta,
+            angle_theta=src_angle_theta,
             angle_phi=angle_phi,
             pol_angle=pol_angle,
         )
