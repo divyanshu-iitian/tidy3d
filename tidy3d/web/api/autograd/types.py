@@ -9,20 +9,35 @@ if TYPE_CHECKING:
     from tidy3d.components.geometry.utils import GeometryType
     from tidy3d.components.medium import MediumType
     from tidy3d.components.simulation import Simulation
+    from tidy3d.components.types import ArrayLike
+
+
+@dataclass
+class NumericalStructureConfig:
+    create: Callable
+    """Function that creates the structure from static ``parameters``."""
+
+    compute_derivatives: Callable
+    """Function that computes numerical gradients for ``("numerical", index, param_i)`` paths.
+    Signature: ``compute_derivatives(parameters, derivative_info) -> dict[path, gradient]``.
+    """
+
+    parameters: ArrayLike
+    """1D parameter vector consumed by ``create`` and ``compute_derivatives``."""
 
 
 @dataclass
 class CustomVJPConfig:
     structure: Union[int, type[GeometryType], type[MediumType]]
-    """Index for structure to replace vjp or specification of geometry or medium type. If a type is provided,
-    the custom vjp will be applied to all structures in the simulation with the geometry or medium type.
+    """Target existing traced structure(s) in ``("structures", ...)`` namespace.
+    Can be an index or a geometry/medium type (expanded to matching indices).
     """
 
     compute_derivatives: Callable
     """Function for computing the targeted vjp value. The function should accept the geometry or medium in the
     structure depending on if this is a geometry or medium path (see path_key) as the first argument. The second
-    argument should be named derivative_info and accept a DerivativeInfo object that contains important for computing
-    the gradient. The function should return a dict object that maps the path to the computed gradient value.
+    argument should accept a DerivativeInfo object that contains important for computing the gradient. The function
+    should return a dict object that maps the path to the computed gradient value.
     """
 
     path_key: Optional[tuple[str, ...]] = None
@@ -45,3 +60,4 @@ CustomVJPSpec = Union[
 class SetupRunResult(NamedTuple):
     sim_fields: AutogradFieldMap
     simulation: Simulation
+    numerical_structure_map: dict[int, NumericalStructureConfig]
