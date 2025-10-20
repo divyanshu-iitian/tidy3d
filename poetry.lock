@@ -157,7 +157,10 @@ files = [
 ]
 
 [package.dependencies]
-cffi = {version = ">=1.0.1", markers = "python_version < \"3.14\""}
+cffi = [
+    {version = ">=1.0.1", markers = "python_version < \"3.14\""},
+    {version = ">=2.0.0b1", markers = "python_version >= \"3.14\""},
+]
 
 [[package]]
 name = "arrow"
@@ -466,7 +469,7 @@ description = "Foreign Function Interface for Python calling C code."
 optional = true
 python-versions = ">=3.9"
 groups = ["main"]
-markers = "(extra == \"dev\" or extra == \"docs\") and implementation_name == \"pypy\""
+markers = "extra == \"dev\" or extra == \"docs\""
 files = [
     {file = "cffi-2.0.0-cp310-cp310-macosx_10_13_x86_64.whl", hash = "sha256:0cf2d91ecc3fcc0625c2c530fe004f82c110405f101548512cce44322fa8ac44"},
     {file = "cffi-2.0.0-cp310-cp310-macosx_11_0_arm64.whl", hash = "sha256:f73b96c41e3b2adedc34a7356e64c8eb96e03a3782b535e043a986276ce12a49"},
@@ -4879,7 +4882,7 @@ description = "C parser in Python"
 optional = true
 python-versions = ">=3.10"
 groups = ["main"]
-markers = "(extra == \"dev\" or extra == \"docs\") and implementation_name == \"pypy\""
+markers = "(extra == \"dev\" or extra == \"docs\") and implementation_name != \"PyPy\""
 files = [
     {file = "pycparser-3.0-py3-none-any.whl", hash = "sha256:b727414169a36b7d524c1c3e31839a521725078d7b2ff038656844266160a992"},
     {file = "pycparser-3.0.tar.gz", hash = "sha256:600f49d217304a5902ac3c37e1281c9fe94e4d0489de643a9504c5cdfdfc6b29"},
@@ -6340,7 +6343,7 @@ description = "Easily download, build, install, upgrade, and uninstall Python pa
 optional = true
 python-versions = ">=3.9"
 groups = ["main"]
-markers = "python_version >= \"3.12\" and sys_platform == \"darwin\" and (extra == \"dev\" or extra == \"pytorch\" or extra == \"docs\") or (extra == \"dev\" or extra == \"docs\") and (extra == \"dev\" or extra == \"docs\" or extra == \"pytorch\") or python_version >= \"3.12\" and (extra == \"dev\" or extra == \"docs\" or extra == \"pytorch\")"
+markers = "(extra == \"dev\" or extra == \"docs\") and (extra == \"dev\" or extra == \"pytorch\" or extra == \"docs\") or python_version >= \"3.12\" and (extra == \"dev\" or extra == \"docs\" or extra == \"pytorch\")"
 files = [
     {file = "setuptools-80.10.2-py3-none-any.whl", hash = "sha256:95b30ddfb717250edb492926c92b5221f7ef3fbcc2b07579bcd4a27da21d0173"},
     {file = "setuptools-80.10.2.tar.gz", hash = "sha256:8b0e9d10c784bf7d262c4e5ec5d4ec94127ce206e8738f29a437945fbc219b70"},
@@ -7164,59 +7167,59 @@ python-versions = ">=3.9"
 groups = ["main"]
 markers = "extra == \"extras\""
 files = [
-    {file = "tidy3d_extras-2.11.0.dev0-cp310-cp310-macosx_15_0_arm64.whl", hash = "sha256:9bebe7cf7bbf123150956caae0741779841d3754d1ad7a40905c9a34dc33f09b"},
-    {file = "tidy3d_extras-2.11.0.dev0-cp310-cp310-macosx_15_0_x86_64.whl", hash = "sha256:8297a215dd9940243399a6c7c097142683be590ccd8960f607641ab86485f9ce"},
-    {file = "tidy3d_extras-2.11.0.dev0-cp310-cp310-manylinux_2_17_aarch64.manylinux2014_aarch64.whl", hash = "sha256:0ea1a88605229212a5135256e3f436ff7127db0453fdd8950d75d5a7068e1ed3"},
-    {file = "tidy3d_extras-2.11.0.dev0-cp310-cp310-manylinux_2_17_i686.manylinux2014_i686.whl", hash = "sha256:1018bd93fcfddd6c2d3f203f7c7de2140970e14676e06b1ec18db10658ebd6dc"},
-    {file = "tidy3d_extras-2.11.0.dev0-cp310-cp310-manylinux_2_17_x86_64.manylinux2014_x86_64.whl", hash = "sha256:035f1f18e684044c53028753237eddf632ff1a771e806d27dfe087ab36678289"},
-    {file = "tidy3d_extras-2.11.0.dev0-cp310-cp310-manylinux_2_28_aarch64.whl", hash = "sha256:34e9898fbce2b172bdc8e90035cb72ec5fe22c4966af84f06b9a6a34fbf33d1b"},
-    {file = "tidy3d_extras-2.11.0.dev0-cp310-cp310-manylinux_2_28_x86_64.whl", hash = "sha256:4992f20bbf9ed67020ab7da5a0235f7f5eaa2f3045ff23674bb20f65443a2030"},
-    {file = "tidy3d_extras-2.11.0.dev0-cp310-cp310-musllinux_1_2_aarch64.whl", hash = "sha256:0bf4bb7a3ce9adb431eb32875ab254a5edb1bfb5a74af5f665ae9d0bdf0a2eb4"},
-    {file = "tidy3d_extras-2.11.0.dev0-cp310-cp310-musllinux_1_2_i686.whl", hash = "sha256:6c37fff1ce982d40d474ba6e5f74af5bdf7e0af43ca86540ff1448f01f3080ee"},
-    {file = "tidy3d_extras-2.11.0.dev0-cp310-cp310-musllinux_1_2_x86_64.whl", hash = "sha256:2d29948d1b10f4b14cc4e32c7debb7960fddb0608a843d99a345d7dfce6867e0"},
-    {file = "tidy3d_extras-2.11.0.dev0-cp310-cp310-win_amd64.whl", hash = "sha256:5c3802d28edb18de44541c1ed6fa04a347f2d47365fe7b60653aa8f6ee85cf53"},
-    {file = "tidy3d_extras-2.11.0.dev0-cp311-cp311-macosx_15_0_arm64.whl", hash = "sha256:3883e2c8e6f2b0d29a7d2c849d3983acb4f9ba631f10fd7804cc29f11ce12f72"},
-    {file = "tidy3d_extras-2.11.0.dev0-cp311-cp311-macosx_15_0_x86_64.whl", hash = "sha256:2d628672237ea912f674fff38008e8591fd78e5868452f6ae54d92bcb1ffe9f2"},
-    {file = "tidy3d_extras-2.11.0.dev0-cp311-cp311-manylinux_2_17_aarch64.manylinux2014_aarch64.whl", hash = "sha256:999c07bb07365c3e5f8d56cf566a8bc28684dc692af2aaa39b177d4c58d6f86e"},
-    {file = "tidy3d_extras-2.11.0.dev0-cp311-cp311-manylinux_2_17_i686.manylinux2014_i686.whl", hash = "sha256:b47c664dce392b3ffceced4b76542d4f606dc279cc4fcf9942d637c834bf996f"},
-    {file = "tidy3d_extras-2.11.0.dev0-cp311-cp311-manylinux_2_17_x86_64.manylinux2014_x86_64.whl", hash = "sha256:9697c7cda7d05a3a9857fc43635b422398ff83d61d9bb7f3c1e2af580cc8978e"},
-    {file = "tidy3d_extras-2.11.0.dev0-cp311-cp311-manylinux_2_28_aarch64.whl", hash = "sha256:8486fb01c0fe0279e41f33920ac1cd56d93215b504ec27a58d68a8fb8fd825ff"},
-    {file = "tidy3d_extras-2.11.0.dev0-cp311-cp311-manylinux_2_28_x86_64.whl", hash = "sha256:ed47f56cc98a8d414a303054f98f00d109d0977b7c06f028549f710989c774d8"},
-    {file = "tidy3d_extras-2.11.0.dev0-cp311-cp311-musllinux_1_2_aarch64.whl", hash = "sha256:a6ad050073155a1cc2a57822b5c883857c6d26af9d49d3498c8c644fa1f78c02"},
-    {file = "tidy3d_extras-2.11.0.dev0-cp311-cp311-musllinux_1_2_i686.whl", hash = "sha256:faf4ab79f501a6b691f8916c1456557686b35e3d27a6848e9acf1f3fde8fa725"},
-    {file = "tidy3d_extras-2.11.0.dev0-cp311-cp311-musllinux_1_2_x86_64.whl", hash = "sha256:adde5225630dfc29187036b2714d7b02c2b2861cb20f0a92e0a3f4c582791bc3"},
-    {file = "tidy3d_extras-2.11.0.dev0-cp311-cp311-win_amd64.whl", hash = "sha256:4aed1e3ab8d3d218275724a755b3ce2305283df041bba5e5c65b4e9b25519082"},
-    {file = "tidy3d_extras-2.11.0.dev0-cp312-cp312-macosx_15_0_arm64.whl", hash = "sha256:2b504c6492e86d717cd666a8a4075f2c96147aafd9b3d2cc377eae09da4c609c"},
-    {file = "tidy3d_extras-2.11.0.dev0-cp312-cp312-macosx_15_0_x86_64.whl", hash = "sha256:406e79581974606c8174a4395dbf171394770b832e441642d2611d0650dfd657"},
-    {file = "tidy3d_extras-2.11.0.dev0-cp312-cp312-manylinux_2_17_aarch64.manylinux2014_aarch64.whl", hash = "sha256:9fb2863add261a6a7a434d12293cd5b5746f744699e69510bd197e998336fa3a"},
-    {file = "tidy3d_extras-2.11.0.dev0-cp312-cp312-manylinux_2_17_i686.manylinux2014_i686.whl", hash = "sha256:4887846ea3b53b7b5f2f3469d0f1a688d3d788f904cf68bc29278b17e567f4af"},
-    {file = "tidy3d_extras-2.11.0.dev0-cp312-cp312-manylinux_2_17_x86_64.manylinux2014_x86_64.whl", hash = "sha256:63f2e5ba3b5643054c9065af462b5f81599b43cadf51dfaea81fde7a15f05092"},
-    {file = "tidy3d_extras-2.11.0.dev0-cp312-cp312-manylinux_2_28_aarch64.whl", hash = "sha256:712590535c8471d3200d696a7c683d75477f9c062ffd73563a0916ee115a0fb8"},
-    {file = "tidy3d_extras-2.11.0.dev0-cp312-cp312-manylinux_2_28_x86_64.whl", hash = "sha256:f5195ba056101c5cff8232c4e277b697794d35dc3a03d04c23910f6ae35a79d2"},
-    {file = "tidy3d_extras-2.11.0.dev0-cp312-cp312-musllinux_1_2_aarch64.whl", hash = "sha256:f89523addeb87ed41a7456b4061992889d961703b33a37d6f62c1dbf50d9b0b1"},
-    {file = "tidy3d_extras-2.11.0.dev0-cp312-cp312-musllinux_1_2_i686.whl", hash = "sha256:4117cc65e40cfec808bb131bf967c74077b3bccb98e8bfb763771156881c8e9a"},
-    {file = "tidy3d_extras-2.11.0.dev0-cp312-cp312-musllinux_1_2_x86_64.whl", hash = "sha256:58ca238f336e96f049e028214d9bbf75a5c055efad222b752811c6cfd7a42999"},
-    {file = "tidy3d_extras-2.11.0.dev0-cp312-cp312-win_amd64.whl", hash = "sha256:11dcacb0eb2dd22f55e679fd65d65d600396c251ad647759418a8e260ac3bc66"},
-    {file = "tidy3d_extras-2.11.0.dev0-cp313-cp313-macosx_15_0_arm64.whl", hash = "sha256:54ba87ba38a645e24dbe89724f4dee68fb7976732e190bd46202ccefd32d49d3"},
-    {file = "tidy3d_extras-2.11.0.dev0-cp313-cp313-macosx_15_0_x86_64.whl", hash = "sha256:2794b7cedc1ad712d43c7429dc75902dd7075f2be8b664096e0420170f1f647d"},
-    {file = "tidy3d_extras-2.11.0.dev0-cp313-cp313-manylinux_2_17_aarch64.manylinux2014_aarch64.whl", hash = "sha256:f86dc3c31cea699c3ccc1a469dc040096cb5cdecc7edeb8d0eb07d885a81d51c"},
-    {file = "tidy3d_extras-2.11.0.dev0-cp313-cp313-manylinux_2_17_i686.manylinux2014_i686.whl", hash = "sha256:11e90c91c31fd50570f2a814caf241740a229efd1e46cf6bcced144d9eadc943"},
-    {file = "tidy3d_extras-2.11.0.dev0-cp313-cp313-manylinux_2_17_x86_64.manylinux2014_x86_64.whl", hash = "sha256:c7a1e09c4361d8ccdfb97a6edf43ccdbcdf6f4dcfa07275ba1549c10d8ce8e75"},
-    {file = "tidy3d_extras-2.11.0.dev0-cp313-cp313-manylinux_2_28_aarch64.whl", hash = "sha256:31c13aeb1804bcc9dc177686348211388c4239481382200b85957cb6cc86d79e"},
-    {file = "tidy3d_extras-2.11.0.dev0-cp313-cp313-manylinux_2_28_x86_64.whl", hash = "sha256:145530a2d864d8fed9600986687003ef98b9c567afb151d7e64be76b0461a27c"},
-    {file = "tidy3d_extras-2.11.0.dev0-cp313-cp313-musllinux_1_2_aarch64.whl", hash = "sha256:9e9b824b599e037f1b0131aedbd0568d5b7bfaf95417907033ed1b120a7a9a41"},
-    {file = "tidy3d_extras-2.11.0.dev0-cp313-cp313-musllinux_1_2_i686.whl", hash = "sha256:608c4885d5cb0c640669804691ca174eb6e5f37ea2a374d71f05f808eb6d2fe0"},
-    {file = "tidy3d_extras-2.11.0.dev0-cp313-cp313-musllinux_1_2_x86_64.whl", hash = "sha256:e672e91aaba8af4da58d1cda8ac221fbfa7e6b31c4f8bc59be19ebd234538378"},
-    {file = "tidy3d_extras-2.11.0.dev0-cp313-cp313-win_amd64.whl", hash = "sha256:0a718786c379d74c3acbbd32a2d23fb4dbb84e43a6005dfeb8096fcb8367190f"},
-    {file = "tidy3d_extras-2.11.0.dev0-cp39-cp39-macosx_15_0_x86_64.whl", hash = "sha256:f828d4919de976a347e382de7574836932a5b4d42aa98c9d735830cba8a25cbc"},
-    {file = "tidy3d_extras-2.11.0.dev0-cp39-cp39-manylinux_2_17_aarch64.manylinux2014_aarch64.whl", hash = "sha256:1bca45965f97f5f8920e169d2f6af2145ecbcfc6aa94e5f6bcff3363bdca9336"},
-    {file = "tidy3d_extras-2.11.0.dev0-cp39-cp39-manylinux_2_17_i686.manylinux2014_i686.whl", hash = "sha256:e5d6ff0e93d4c602156ee3e33f4cb37590cb3cd34087c9c400b71e6cb0e16410"},
-    {file = "tidy3d_extras-2.11.0.dev0-cp39-cp39-manylinux_2_17_x86_64.manylinux2014_x86_64.whl", hash = "sha256:fe22c1d3be685436337b7ff3d625629c3d513a0944ff5e5985262f464f51505a"},
-    {file = "tidy3d_extras-2.11.0.dev0-cp39-cp39-manylinux_2_28_aarch64.whl", hash = "sha256:c4f2a6b4f977a8f8712fea05a96cb1d3c6f8f5dd8ae38706152d4eff396b4d5d"},
-    {file = "tidy3d_extras-2.11.0.dev0-cp39-cp39-manylinux_2_28_x86_64.whl", hash = "sha256:f1614bb18f5b0923df2baf8e2f2fef85213d8d44eea3f14b9636379d72cd52bd"},
-    {file = "tidy3d_extras-2.11.0.dev0-cp39-cp39-musllinux_1_2_aarch64.whl", hash = "sha256:78a41fe6e93660e35feb8f54cb0788e3c61df5f19d6ff37e63eeff2b859cb539"},
-    {file = "tidy3d_extras-2.11.0.dev0-cp39-cp39-musllinux_1_2_i686.whl", hash = "sha256:375dcf1de171f2ecae7db31fc10f378565926d958ee76b047071cea33d236170"},
-    {file = "tidy3d_extras-2.11.0.dev0-cp39-cp39-musllinux_1_2_x86_64.whl", hash = "sha256:25d2d765f8f4dfeda761bc63590056de3412919dc8be18bd910b6860177556b4"},
+    {file = "tidy3d_extras-2.11.0.dev0-cp310-cp310-macosx_15_0_arm64.whl", hash = "sha256:46905882927f90d7d882dc2ec637d86b679c20439391ee729228704c13e6ac7b"},
+    {file = "tidy3d_extras-2.11.0.dev0-cp310-cp310-macosx_15_0_x86_64.whl", hash = "sha256:f8d1bddc3700ed9509eddc8f4235000cf67c930952526eb6af9746a9aa74a1d6"},
+    {file = "tidy3d_extras-2.11.0.dev0-cp310-cp310-manylinux_2_17_aarch64.manylinux2014_aarch64.whl", hash = "sha256:4bf4d2d738d696a4b631c63890ef61fd303b8beeea879bd846761bb5422924f4"},
+    {file = "tidy3d_extras-2.11.0.dev0-cp310-cp310-manylinux_2_17_i686.manylinux2014_i686.whl", hash = "sha256:0d9e4da9bf97759de7bb4ffb8679e053ba6cc0aeddbc55b0824ee98d97539ef6"},
+    {file = "tidy3d_extras-2.11.0.dev0-cp310-cp310-manylinux_2_17_x86_64.manylinux2014_x86_64.whl", hash = "sha256:c543f0415b55c6f6a736000424389765b7ccd0fea2bc09ad93ffe9da89f85b14"},
+    {file = "tidy3d_extras-2.11.0.dev0-cp310-cp310-manylinux_2_28_aarch64.whl", hash = "sha256:2a9edff5e9ea1959c07a34b6e51c13bef84a11a0f3d495e8c9c2f389994201ad"},
+    {file = "tidy3d_extras-2.11.0.dev0-cp310-cp310-manylinux_2_28_x86_64.whl", hash = "sha256:a0ddb2b2dbe305d1a0b361d911a4f396f74f21f106c33cca6cba6ce1523eea4b"},
+    {file = "tidy3d_extras-2.11.0.dev0-cp310-cp310-musllinux_1_2_aarch64.whl", hash = "sha256:3af46c1a90b8c45319d32a8c87c0a36e907dbe8975d9acea81cb6c4e95c66bc9"},
+    {file = "tidy3d_extras-2.11.0.dev0-cp310-cp310-musllinux_1_2_i686.whl", hash = "sha256:0c6cb65cf6689dc3e685c406ab685065dac866c9d5369e47253740442078c3d0"},
+    {file = "tidy3d_extras-2.11.0.dev0-cp310-cp310-musllinux_1_2_x86_64.whl", hash = "sha256:1f5831ac13312ab757b800ccaf1503b601e99f9b0dce4c139f0753ee60799909"},
+    {file = "tidy3d_extras-2.11.0.dev0-cp310-cp310-win_amd64.whl", hash = "sha256:0a481897d48b3aeeebce0e65f1718003fa364173488f8e369b3d57fd171f5fc7"},
+    {file = "tidy3d_extras-2.11.0.dev0-cp311-cp311-macosx_15_0_arm64.whl", hash = "sha256:e33dc8cbc0ebbdcc6b3bc901d2991a2d22440ca47e67f83d28492c2a053cc7dc"},
+    {file = "tidy3d_extras-2.11.0.dev0-cp311-cp311-macosx_15_0_x86_64.whl", hash = "sha256:854e2ba917dced68cb96d03e52065479e0b7485dfadce6e00bd22352cef7afec"},
+    {file = "tidy3d_extras-2.11.0.dev0-cp311-cp311-manylinux_2_17_aarch64.manylinux2014_aarch64.whl", hash = "sha256:80d6b566f694b8feac54eb073ceeb3cf69569e451e3c9531cc7872d08da29353"},
+    {file = "tidy3d_extras-2.11.0.dev0-cp311-cp311-manylinux_2_17_i686.manylinux2014_i686.whl", hash = "sha256:d973eb4743e93e6a8c29390145b636af8b600e4e86ada40382b1cb544a26ae9f"},
+    {file = "tidy3d_extras-2.11.0.dev0-cp311-cp311-manylinux_2_17_x86_64.manylinux2014_x86_64.whl", hash = "sha256:3bc8f8eb841a99a005874070b555b2fb87e17795ee425baf722079da63aab770"},
+    {file = "tidy3d_extras-2.11.0.dev0-cp311-cp311-manylinux_2_28_aarch64.whl", hash = "sha256:5d1be5100ce70a122bf4875232f7abd77294e468852a303ba4a39c916f2db569"},
+    {file = "tidy3d_extras-2.11.0.dev0-cp311-cp311-manylinux_2_28_x86_64.whl", hash = "sha256:94154df3dfaebaa627fa823da0fe1ab0725ec98e6906ff24ec405141f4735d40"},
+    {file = "tidy3d_extras-2.11.0.dev0-cp311-cp311-musllinux_1_2_aarch64.whl", hash = "sha256:405bc3d2daa16738a3129b28920e6389bd94c950bbf7ec10ced02ba8a79d9530"},
+    {file = "tidy3d_extras-2.11.0.dev0-cp311-cp311-musllinux_1_2_i686.whl", hash = "sha256:30b9fab5d709deeff8a9c3799adb95aa3b1c8fd0c1f97bc37019c857c36d2c3d"},
+    {file = "tidy3d_extras-2.11.0.dev0-cp311-cp311-musllinux_1_2_x86_64.whl", hash = "sha256:bc09f8aa112c556496a1df716a54d0bb734a9e19154fbd4f8a1d032158b9ec2e"},
+    {file = "tidy3d_extras-2.11.0.dev0-cp311-cp311-win_amd64.whl", hash = "sha256:11867c639dd23f94934343b4c58b5c5c823f807bb5730740ac301d9873e0f4a0"},
+    {file = "tidy3d_extras-2.11.0.dev0-cp312-cp312-macosx_15_0_arm64.whl", hash = "sha256:06c7bc73f97fe6cbff2cdbc4cf089e174b505a89160e1fa5ed60f0bc439c18fa"},
+    {file = "tidy3d_extras-2.11.0.dev0-cp312-cp312-macosx_15_0_x86_64.whl", hash = "sha256:96d2b48f151e86bc1a6e26b86fedad90341215b1cccab8cc8e338183537960db"},
+    {file = "tidy3d_extras-2.11.0.dev0-cp312-cp312-manylinux_2_17_aarch64.manylinux2014_aarch64.whl", hash = "sha256:14dd010d1f74c7dc1ab5e65c6b1c1af17110fa5a77db491a9ff71bee768d1b1c"},
+    {file = "tidy3d_extras-2.11.0.dev0-cp312-cp312-manylinux_2_17_i686.manylinux2014_i686.whl", hash = "sha256:dbf0fed3d100c52202eb2b37723acaa59caa94970bdb4f0e5bb3841efab05a36"},
+    {file = "tidy3d_extras-2.11.0.dev0-cp312-cp312-manylinux_2_17_x86_64.manylinux2014_x86_64.whl", hash = "sha256:f537278f0fc6f93ace7fc2c86cabd2152a408be3753f10a85ff4a44ed57ed72b"},
+    {file = "tidy3d_extras-2.11.0.dev0-cp312-cp312-manylinux_2_28_aarch64.whl", hash = "sha256:86f10bbee7e9013f37004ce9093c0fed9ec7a3e9dbafecca6b2756223d855fb2"},
+    {file = "tidy3d_extras-2.11.0.dev0-cp312-cp312-manylinux_2_28_x86_64.whl", hash = "sha256:fb185b82f68bbcf1d79080b6c2012d90f44adbe7891b9c8656717ea40758356b"},
+    {file = "tidy3d_extras-2.11.0.dev0-cp312-cp312-musllinux_1_2_aarch64.whl", hash = "sha256:086c25e71637cb2c955f07631db573c6f9df62d1119637629fb9cad21653aab4"},
+    {file = "tidy3d_extras-2.11.0.dev0-cp312-cp312-musllinux_1_2_i686.whl", hash = "sha256:b705876927006ae3e52f844d85bafd1aaeb5b838a3d2db5ba3d7d041d9e7a299"},
+    {file = "tidy3d_extras-2.11.0.dev0-cp312-cp312-musllinux_1_2_x86_64.whl", hash = "sha256:c19c7fc2f5c24294206736b053d680daedb41770fb06299d653452f5319466dc"},
+    {file = "tidy3d_extras-2.11.0.dev0-cp312-cp312-win_amd64.whl", hash = "sha256:65fd68a5a23121a498ff36aefe9d5891d539f14d924ac3efbd4762daef08ce37"},
+    {file = "tidy3d_extras-2.11.0.dev0-cp313-cp313-macosx_15_0_arm64.whl", hash = "sha256:977582eb56e3f18e48b8ba9067b21a5dcabf17891192153663ed3a04966a5da9"},
+    {file = "tidy3d_extras-2.11.0.dev0-cp313-cp313-macosx_15_0_x86_64.whl", hash = "sha256:153136fc6566ecb5063ea7e7c9a18e47317714c97c67fa1c691c6d620265e0f1"},
+    {file = "tidy3d_extras-2.11.0.dev0-cp313-cp313-manylinux_2_17_aarch64.manylinux2014_aarch64.whl", hash = "sha256:82f7fb158129fc356db96fc78338d711e8e50971647ec3ac168faa55d4159926"},
+    {file = "tidy3d_extras-2.11.0.dev0-cp313-cp313-manylinux_2_17_i686.manylinux2014_i686.whl", hash = "sha256:fe3b032a4a6e6973e0a9bab3f244d2c5eab95d3f9747a9447d537fd0631f3850"},
+    {file = "tidy3d_extras-2.11.0.dev0-cp313-cp313-manylinux_2_17_x86_64.manylinux2014_x86_64.whl", hash = "sha256:08e3de2c18454fefe8361f32a676291dde6e2f664aab71437ca3075469a2dc50"},
+    {file = "tidy3d_extras-2.11.0.dev0-cp313-cp313-manylinux_2_28_aarch64.whl", hash = "sha256:e8cc8a576531b503a592441a11be9ca3a63f1092471714254aba7badebf782ae"},
+    {file = "tidy3d_extras-2.11.0.dev0-cp313-cp313-manylinux_2_28_x86_64.whl", hash = "sha256:2dfb0e2e42655ce5d402b5f0f7bdbd912d540e895908b77d22de94e9a6639e53"},
+    {file = "tidy3d_extras-2.11.0.dev0-cp313-cp313-musllinux_1_2_aarch64.whl", hash = "sha256:0624a5ee9e4e36a9214ef2c433e454e3c93583510a8e4902c07cfde768bb067a"},
+    {file = "tidy3d_extras-2.11.0.dev0-cp313-cp313-musllinux_1_2_i686.whl", hash = "sha256:1b338ad5ee7f8012b220f5a95234e567e81ee82875c4ab909b3d8c6683c815fc"},
+    {file = "tidy3d_extras-2.11.0.dev0-cp313-cp313-musllinux_1_2_x86_64.whl", hash = "sha256:d4ab77924c527b52f3ddee12a7c3b02f558d29a5b04950eff08f8f8fa7e51b09"},
+    {file = "tidy3d_extras-2.11.0.dev0-cp313-cp313-win_amd64.whl", hash = "sha256:4f439ea00fc02cfc9bd410f5db7d5b4cb3feb498e2c54f52652beaa6079b975b"},
+    {file = "tidy3d_extras-2.11.0.dev0-cp39-cp39-macosx_15_0_x86_64.whl", hash = "sha256:5ea2c0ec30e7a1547435f9411e739956537e04bf05dbb48ebcfce9dc436873b1"},
+    {file = "tidy3d_extras-2.11.0.dev0-cp39-cp39-manylinux_2_17_aarch64.manylinux2014_aarch64.whl", hash = "sha256:8af8c4714e30f063df93b5663ab3e61b93d1c10cba88fd4435fbd8ee7b61b0c0"},
+    {file = "tidy3d_extras-2.11.0.dev0-cp39-cp39-manylinux_2_17_i686.manylinux2014_i686.whl", hash = "sha256:274b17afb6a7a92448d4292b2d3acf1a0af2643043a17b56f3c8071276d82c89"},
+    {file = "tidy3d_extras-2.11.0.dev0-cp39-cp39-manylinux_2_17_x86_64.manylinux2014_x86_64.whl", hash = "sha256:b6c9ee42c9159f0757913d55ec67d7de0a844a535e9e0dbc8889cef724aacb11"},
+    {file = "tidy3d_extras-2.11.0.dev0-cp39-cp39-manylinux_2_28_aarch64.whl", hash = "sha256:9389eabf859d69c2215a4f0eb666ae5aa6a5a939d2ecaab888a40cd02bc695f6"},
+    {file = "tidy3d_extras-2.11.0.dev0-cp39-cp39-manylinux_2_28_x86_64.whl", hash = "sha256:902e018da3de62d37972751b1c12fa249e34d5bf2e520c66335e41b6e997e7c8"},
+    {file = "tidy3d_extras-2.11.0.dev0-cp39-cp39-musllinux_1_2_aarch64.whl", hash = "sha256:40872f467ead19e968eb91b14fdcb0b27dc9d4e18d4f4adc5b85b66fa3d955b3"},
+    {file = "tidy3d_extras-2.11.0.dev0-cp39-cp39-musllinux_1_2_i686.whl", hash = "sha256:07ca0f0eede566a46467b7b19bb11cf99da3d5331201f24c329b64f0027425e4"},
+    {file = "tidy3d_extras-2.11.0.dev0-cp39-cp39-musllinux_1_2_x86_64.whl", hash = "sha256:e193628dcc88fd8cbd17dfadf0ad22b4b2480a92bb649cdf636970d5ad2e03ba"},
 ]
 
 [package.dependencies]
@@ -8020,5 +8023,5 @@ vtk = ["vtk"]
 
 [metadata]
 lock-version = "2.1"
-python-versions = ">=3.10,<3.14"
-content-hash = "4dad34220676c5e2412516f577a4a429b2dd22a121ea4cb14917d2cc7cda364d"
+python-versions = ">=3.10,<3.15"
+content-hash = "cd83d2e732bf9fca77fd06697f75e71a550fcf74eb9da8417a95e13bbc058452"
