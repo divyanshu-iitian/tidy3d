@@ -15,6 +15,7 @@ import numpy as np
 import pydantic.v1 as pd
 import xarray as xr
 
+import tidy3d as td
 from tidy3d.components.autograd.utils import split_list
 from tidy3d.components.base import JSON_TAG, Tidy3dBaseModel, cached_property
 from tidy3d.components.base_sim.data.sim_data import AbstractSimulationData
@@ -1100,6 +1101,11 @@ class SimulationData(AbstractYeeGridSimulationData):
             adj_srcs += list(src_list)
 
         adjoint_source_infos = self._process_adjoint_sources(adj_srcs=adj_srcs)
+        td.log.debug(
+            "Adjoint source infos count=%s freqs=%s",
+            len(adjoint_source_infos),
+            [list(info.post_norm.f.values) for info in adjoint_source_infos],
+        )
 
         if not adjoint_source_infos:
             return []
@@ -1119,6 +1125,10 @@ class SimulationData(AbstractYeeGridSimulationData):
             monitors = [
                 m.updated_copy(freqs=adjoint_source_info.post_norm.f) for m in adjoint_monitors
             ]
+            td.log.debug(
+                "Adjoint sim monitors freq override: %s",
+                [(m.name, getattr(m, "freqs", None)) for m in monitors],
+            )
 
             # fields to update the 'fwd' simulation with to make it 'adj'
             sim_adj_update_dict = {
@@ -1162,6 +1172,13 @@ class SimulationData(AbstractYeeGridSimulationData):
             sources_adj_all[mnt_data.monitor.name] = sources_adj
             log.info(
                 f"Created {len(sources_adj)} adjoint sources for monitor '{mnt_data.monitor.name}'."
+            )
+            freqs_adj = [src.source_time._freq0 for src in sources_adj]
+            log.debug(
+                "Adjoint sources for monitor '%s' from datasets %s with freq0=%s",
+                mnt_data.monitor.name,
+                dataset_names,
+                freqs_adj,
             )
 
         return sources_adj_all

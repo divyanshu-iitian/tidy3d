@@ -4872,6 +4872,10 @@ class Simulation(AbstractYeeGridSimulation):
     def _with_adjoint_monitors(self, sim_fields_keys: list) -> Simulation:
         """Copy of self with adjoint field and permittivity monitors for every traced structure."""
 
+        log.debug(
+            "Autograd adjoint monitor freqs (union of non-flux forward monitors): %s",
+            self._freqs_adjoint,
+        )
         mnts_fld, mnts_eps = self._make_adjoint_monitors(sim_fields_keys=sim_fields_keys)
         monitors = list(self.monitors) + list(mnts_fld) + list(mnts_eps)
         return self.copy(update={"monitors": monitors})
@@ -4907,12 +4911,15 @@ class Simulation(AbstractYeeGridSimulation):
         """Unique list of all frequencies. For now should be only one."""
 
         freqs = set()
+        contrib = []
         for mnt in self.monitors:
             # since we cannot differentiate through the FluxMonitor, we can ignore
             # the frequencies it is tracking
             if isinstance(mnt, FreqMonitor) and not isinstance(mnt, FluxMonitor):
                 freqs.update(mnt.freqs)
+                contrib.append((mnt.name, mnt.__class__.__name__, list(mnt.freqs)))
         freqs = sorted(freqs)
+        log.debug("Autograd _freqs_adjoint contributors: %s", contrib)
         return freqs
 
     """ Accounting """

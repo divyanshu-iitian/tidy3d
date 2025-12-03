@@ -115,6 +115,8 @@ def postprocess_adj(
         except Exception:
             return []
 
+    td.log.debug("Adjoint sim_fields_keys: %s", sim_fields_keys)
+
     # map of index into 'structures' to the list of paths we need vjps for
     sim_vjp_map = defaultdict(list)
     for _, structure_index, *structure_path in sim_fields_keys:
