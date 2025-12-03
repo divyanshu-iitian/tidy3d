@@ -108,6 +108,13 @@ def postprocess_adj(
 ) -> AutogradFieldMap:
     """Postprocess some data from the adjoint simulation into the VJP for the original sim flds."""
 
+    def _freqs_from_coords(obj: xr.DataArray | None) -> list[float]:
+        """Best-effort frequency list extraction for debug logging."""
+        try:
+            return [float(x) for x in obj.coords["f"].values]
+        except Exception:
+            return []
+
     # map of index into 'structures' to the list of paths we need vjps for
     sim_vjp_map = defaultdict(list)
     for _, structure_index, *structure_path in sim_fields_keys:
@@ -146,6 +153,24 @@ def postprocess_adj(
         D_fwd = E_to_D(fld_fwd, eps_fwd)
         D_adj = E_to_D(fld_adj, eps_fwd)
 
+        fwd_freqs_mon = list(np.array(fld_fwd.monitor.freqs, float))
+        adj_freqs_mon = list(np.array(fld_adj.monitor.freqs, float))
+        fwd_freqs_cmp = _freqs_from_coords(next(iter(fld_fwd.field_components.values())))
+        adj_freqs_cmp = _freqs_from_coords(next(iter(fld_adj.field_components.values())))
+        post_norm_freqs = _freqs_from_coords(getattr(sim_data_adj.simulation, "post_norm", None))
+        td.log.debug(
+            "Adjoint freq debug struct=%s paths=%s freqs_adjoint=%s "
+            "monitor_fwd=%s monitor_adj=%s post_norm=%s cmp_fwd=%s cmp_adj=%s",
+            structure_index,
+            structure_paths,
+            sim_data_adj.simulation._freqs_adjoint,
+            fwd_freqs_mon,
+            adj_freqs_mon,
+            post_norm_freqs,
+            fwd_freqs_cmp,
+            adj_freqs_cmp,
+        )
+
         # compute the derivatives for this structure
         structure = sim_data_fwd.simulation.structures[structure_index]
 
@@ -154,6 +179,11 @@ def postprocess_adj(
         # in both forward and adjoint data (E_der_map = fld_fwd * fld_adj)
         first_field_component = next(iter(E_der_map.field_components.values()))
         adjoint_frequencies = np.array(first_field_component.coords["f"].values)
+        td.log.debug(
+            "Adjoint freq debug struct=%s derivative_map_freqs=%s",
+            structure_index,
+            adjoint_frequencies,
+        )
 
         monitor_freqs = np.array(fld_adj.monitor.freqs)
         if len(adjoint_frequencies) != len(monitor_freqs) or not np.allclose(
