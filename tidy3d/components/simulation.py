@@ -4912,12 +4912,19 @@ class Simulation(AbstractYeeGridSimulation):
 
         freqs = set()
         contrib = []
+
+        def _maybe_float(val: object) -> float | None:
+            try:
+                return float(val)
+            except Exception:
+                return None
+
         for mnt in self.monitors:
             # since we cannot differentiate through the FluxMonitor, we can ignore
             # the frequencies it is tracking
             if isinstance(mnt, FreqMonitor) and not isinstance(mnt, FluxMonitor):
                 mnt_freqs = list(mnt.freqs)
-                freqs.update(mnt_freqs)
+                freqs.update([f for f in mnt_freqs if _maybe_float(f) is not None])
                 track_freq = getattr(mnt, "track_freq", None)
                 if track_freq is None:
                     sort_spec = getattr(mnt, "sort_spec", None)
@@ -4925,8 +4932,9 @@ class Simulation(AbstractYeeGridSimulation):
                 mode_spec = getattr(mnt, "mode_spec", None)
                 if track_freq is None and mode_spec is not None:
                     track_freq = getattr(mode_spec, "track_freq", None)
-                if track_freq is not None:
-                    freqs.add(track_freq)
+                track_freq_val = _maybe_float(track_freq)
+                if track_freq_val is not None:
+                    freqs.add(track_freq_val)
                 contrib.append((mnt.name, mnt.__class__.__name__, mnt_freqs, track_freq))
         freqs = sorted(freqs)
         log.debug("Autograd _freqs_adjoint contributors: %s", contrib)
