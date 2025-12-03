@@ -1166,6 +1166,14 @@ class SimulationData(AbstractYeeGridSimulationData):
         sources_adj_all = defaultdict(list)
         for data_index, dataset_names in adj_src_map.items():
             mnt_data = self.data[data_index]
+            mnt = mnt_data.monitor
+            track_freq = getattr(mnt, "track_freq", None)
+            if track_freq is None:
+                sort_spec = getattr(mnt, "sort_spec", None)
+                track_freq = getattr(sort_spec, "track_freq", None) if sort_spec else None
+            mode_spec = getattr(mnt, "mode_spec", None)
+            if track_freq is None and mode_spec is not None:
+                track_freq = getattr(mode_spec, "track_freq", None)
             sources_adj = mnt_data._make_adjoint_sources(
                 dataset_names=dataset_names, fwidth=self._fwidth_adj
             )
@@ -1176,9 +1184,13 @@ class SimulationData(AbstractYeeGridSimulationData):
             freqs_adj = [src.source_time._freq0 for src in sources_adj]
             log.debug(
                 "Adjoint sources for monitor '%s' from datasets %s with freq0=%s",
-                mnt_data.monitor.name,
+                mnt.name,
                 dataset_names,
                 freqs_adj,
+                extra={
+                    "monitor_freqs": getattr(mnt, "freqs", None),
+                    "monitor_track_freq": track_freq,
+                },
             )
 
         return sources_adj_all

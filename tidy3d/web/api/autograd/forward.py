@@ -13,10 +13,29 @@ def setup_fwd(
 
     # Debug visibility: list forward monitors and their frequencies before adjoint injection.
     td.log.debug("Autograd sim_fields keys: %s", list(sim_fields.keys()))
+
+    def _track_freq(monitor: object) -> float | None:
+        """Best-effort extraction of track_freq/sort_spec.track_freq for debug."""
+        track = getattr(monitor, "track_freq", None)
+        if track is None:
+            sort_spec = getattr(monitor, "sort_spec", None)
+            track = getattr(sort_spec, "track_freq", None) if sort_spec else None
+        mode_spec = getattr(monitor, "mode_spec", None)
+        if track is None and mode_spec is not None:
+            track = getattr(mode_spec, "track_freq", None)
+        return track
+
     mon_info = []
     for m in sim_original.monitors:
         freqs = getattr(m, "freqs", None)
-        mon_info.append((m.name, m.__class__.__name__, freqs))
+        mon_info.append(
+            {
+                "name": m.name,
+                "type": m.__class__.__name__,
+                "freqs": freqs,
+                "track_freq": _track_freq(m),
+            }
+        )
     td.log.debug("Autograd forward monitors: %s", mon_info)
 
     # Always try to build the variant that includes adjoint monitors so that
