@@ -183,6 +183,7 @@ class Tidy3dBaseModel(BaseModel):
 
     model_config = ConfigDict(
         arbitrary_types_allowed=True,
+        defer_build=True,
         validate_default=True,
         populate_by_name=True,
         ser_json_inf_nan="strings",
