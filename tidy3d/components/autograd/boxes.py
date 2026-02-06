@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import importlib
+from functools import wraps
 from typing import TYPE_CHECKING, Any
 
 import autograd.numpy as anp
@@ -26,6 +27,44 @@ defjvp(
 
 anp.astype = _astype
 anp.permute_dims = anp.transpose
+
+
+def _contains_arraybox(value: Any) -> bool:
+    """Return whether ``value`` (possibly nested) contains an ``ArrayBox``."""
+    if isinstance(value, ArrayBox):
+        return True
+    if isinstance(value, (list, tuple)):
+        return any(_contains_arraybox(item) for item in value)
+    return False
+
+
+def _wrap_sequence_reduction(function: Callable) -> Callable:
+    """Coerce boxed Python sequences before calling autograd reduction wrappers."""
+
+    @wraps(function)
+    def wrapped(a: Any, *args: Any, **kwargs: Any) -> Any:
+        # NumPy >=2 + autograd fails for reductions on python sequences containing ArrayBox.
+        if isinstance(a, (list, tuple)) and _contains_arraybox(a):
+            a = anp.array(a)
+        return function(a, *args, **kwargs)
+
+    return wrapped
+
+
+def _patch_autograd_sequence_reductions() -> None:
+    """Patch autograd reductions to handle boxed values nested in python sequences."""
+    if getattr(anp, "_tidy3d_sequence_reduction_patch", False):
+        return
+
+    for reduction_name in ("mean", "var", "std"):
+        reduction = getattr(anp, reduction_name, None)
+        if reduction is not None:
+            setattr(anp, reduction_name, _wrap_sequence_reduction(reduction))
+
+    anp._tidy3d_sequence_reduction_patch = True
+
+
+_patch_autograd_sequence_reductions()
 
 
 @classmethod

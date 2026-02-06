@@ -120,6 +120,9 @@ Some of the most important autograd "Don'ts" are:
   Often, you can formulate the assignment in terms of `np.where()`.
 - Similarly, do not use in-place operators such as `+=`, `*=`, etc.
 - Prefer numpy functions over array methods, e.g., use `np.sum(x)` over `x.sum()`.
+- For reductions like `np.mean`, `np.var`, and `np.std`, prefer `np.mean(np.array([...]))` over
+  `np.mean([...])` when the sequence contains traced values. `tidy3d` patches these reductions
+  when imported, but explicit array conversion is still the most portable pattern.
 
 It is important to note that any function you use with autograd differential operators like `grad`, `value_and_grad`, `elementwise_grad`, etc., must return real values in the form of a float, a tuple of floats, or a numpy array.
 Specifically, for `grad` and `value_and_grad`, the output must be either a scalar or a one-element array.
