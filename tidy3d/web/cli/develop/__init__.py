@@ -16,10 +16,12 @@ from .index import develop
 # Import from install.py
 from .install import (
     activate_correct_poetry_python,
+    activate_uv_python,
     configure_submodules,
     get_install_directory_command,
     install_development_environment,
     install_in_poetry,
+    install_in_uv,
     uninstall_development_environment,
     update_submodules_remote,
     verify_development_environment,
@@ -27,6 +29,7 @@ from .install import (
     verify_pipx_is_installed,
     verify_poetry_is_installed,
     verify_sphinx_is_installed,
+    verify_uv_is_installed,
 )
 from .packaging import benchmark_timing_operations, benchmark_timing_operations_command
 
@@ -38,6 +41,7 @@ from .utils import echo_and_check_subprocess, echo_and_run_subprocess, get_insta
 
 __all__ = [
     "activate_correct_poetry_python",
+    "activate_uv_python",
     "benchmark_timing_operations",
     "benchmark_timing_operations_command",
     "build_documentation",
@@ -52,6 +56,7 @@ __all__ = [
     "get_install_directory_command",
     "install_development_environment",
     "install_in_poetry",
+    "install_in_uv",
     # "convert_all_markdown_to_rst_command",
     "replace_in_files_command",
     "test_in_environment_command",
@@ -63,4 +68,5 @@ __all__ = [
     "verify_pipx_is_installed",
     "verify_poetry_is_installed",
     "verify_sphinx_is_installed",
+    "verify_uv_is_installed",
 ]

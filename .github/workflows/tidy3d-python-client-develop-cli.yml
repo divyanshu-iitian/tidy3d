@@ -61,8 +61,9 @@ jobs:
         echo $(which python)
         echo $(which python3)
         python3 -m pip install --upgrade pip
-        python3 -m pip install -e .[dev]
-        python3 -m pip list
+        python3 -m pip install uv
+        uv sync --frozen --extra dev
+        uv run --frozen python -m pip list
 
     - name: Install Pandoc
       run: sudo apt-get update && sudo apt-get install -y pandoc
@@ -70,25 +71,16 @@ jobs:
     - name: Verify existing installations
       run: |
         python3 --version
+        uv --version
         pipx --version
-
-      #----------------------------------------------
-      #  -----  install & configure poetry  -----
-      #----------------------------------------------
-    - name: Install Poetry
-      uses: snok/install-poetry@76e04a911780d5b312d89783f7b1cd627778900a  # v1.4.1
-      with:
-        version: 2.1.1
-        virtualenvs-create: true
-        virtualenvs-in-project: true
 
     - name: Run install-dev-environment command
       run: |
         # Unsure if this is a valid command since it just guarantees things run on previous dependencies installation
         # TODO finish debugging installation without previous installation. Tricky on GH Actions on its own.
-        tidy3d develop install-dev-environment
+        uv run --frozen tidy3d develop install-dev-environment
 
     - name: Run development test commands
       run: |
-        poetry run pytest tests/test_cli/full_test_develop.py
+        uv run --frozen pytest tests/test_cli/full_test_develop.py
         

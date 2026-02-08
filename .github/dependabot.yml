@@ -3,7 +3,7 @@ version: 2
 updates:
 
   - package-ecosystem: "pip"
-    directory: "/"   # folder containing pyproject.toml + poetry.lock
+    directory: "/"   # folder containing pyproject.toml + uv.lock
     schedule:
       interval: "weekly"
     cooldown:

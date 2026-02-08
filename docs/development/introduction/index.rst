@@ -6,7 +6,7 @@ This page hopefully will get you started to develop Tidy3D.
 **TLDR:**
 
 - Branch off of the target branch (usually ``develop`` or ``pre/x.x``), work on your branch, and submit a PR when ready.
-- Use isolated development environments with ``poetry``.
+- Use isolated development environments with ``uv``.
 - Use ``ruff`` to lint and format code, and install the pre-commit hook via ``pre-commit install`` to automate this.
 - Document code using NumPy-style docstrings.
 - Write unit tests for new features and try to maintain high test coverage.

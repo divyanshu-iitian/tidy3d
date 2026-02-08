@@ -1,10 +1,10 @@
-Using `poetry` for package management
+Using `uv` for package management
 --------------------------------------
 
-What is Poetry
+What is uv
 ^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-`Poetry <https://python-poetry.org>`_ is a package management tool for Python.
+`uv <https://docs.astral.sh/uv/>`_ is a package management tool for Python.
 
 Among other things, it provides a nice way to:
 
@@ -17,32 +17,32 @@ Effectively, it is a command line utility (similar to ``pip``) that is a bit mor
 Why do we want to use it
 ^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-1. To improve our dependency management, which is used to be all over the place. We have several ``requirements.txt`` files that get imported into ``setup.py`` and parsed depending on the extra arguments passed to ``pip install``. ``Poetry`` handles this much more elegantly through a ``pyproject.toml`` file that defines the dependency configuration very explicitly in a simple data format.
+1. To improve our dependency management, which is used to be all over the place. We have several ``requirements.txt`` files that get imported into ``setup.py`` and parsed depending on the extra arguments passed to ``pip install``. ``uv`` handles this much more elegantly through a ``pyproject.toml`` file that defines the dependency configuration very explicitly in a simple data format.
 2. Reproducible development virtual environments means that everyone is using the exact same dependencies, without conflicts. This also improves our packaging and release flow.
 
 How to install it?
 ^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-We provide custom installation instructions and an installation script on TODO ADD LINK SECTION. However, you can read more information here: see the poetry documentation for a guide to `installation <https://python-poetry.org/docs/#installation>`_ and `basic use <https://python-poetry.org/docs/basic-usage/>`_.
+We provide custom installation instructions and an installation script in the development guide. You can also refer to the uv documentation for `installation <https://docs.astral.sh/uv/getting-started/installation/>`_ and `project workflows <https://docs.astral.sh/uv/guides/projects/>`_.
 
 
 Usage Examples
 ^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-To add poetry to a project
+To add uv to a project
 """"""""""""""""""""""""""""
 
-To initialize a new basic project with poetry configured, run:
+To initialize a new basic project with uv configured, run:
 
 .. code-block:: bash
 
-   poetry new poetry-demo
+   uv init uv-demo
 
-To add poetry to an existing project, ``cd`` to the project directory and run:
+To add uv to an existing project, ``cd`` to the project directory and run:
 
 .. code-block:: bash
 
-   poetry init
+   uv init
 
 Configuring dependencies
 ^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -53,34 +53,32 @@ To add a dependency to the project (e.g., ``numpy``), run:
 
 .. code-block:: bash
 
-   poetry add numpy
+   uv add numpy
 
-You can then verify that it was added to the ``tool.poetry.dependencies`` section of ``pyproject.toml``.
+You can then verify that it was added to the ``[project.dependencies]`` section of ``pyproject.toml``.
 
-For many more options on defining dependencies, see `here <https://python-poetry.org/docs/dependency-specification/>`_.
+For many more options on dependency specification, see `here <https://docs.astral.sh/uv/concepts/projects/dependencies/>`_.
 
 Virtual environments
 ^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Now that the project has had poetry configured and the correct dependencies are specified, we can use poetry to run our scripts/shell commands from a virtual environment without much effort. There are a few ways to do this:
+Now that the project has had uv configured and the correct dependencies are specified, we can use uv to run our scripts/shell commands from a virtual environment without much effort. There are a few ways to do this:
 
-**Poetry run**: One way is to precede any shell command you’d normally run with ``poetry run``. For example, if you want to run ``python tidy_script.py`` from the virtual environment set up by poetry, you’d do:
-
-.. code-block:: bash
-
-   poetry run python tidy3d_script.py
-
-**Poetry shell**:
-
-If you want to open up a shell session with the environment activated, you can run:
+**uv run**: One way is to precede any shell command you’d normally run with ``uv run``. For example, if you want to run ``python tidy_script.py`` from the virtual environment set up by uv, you’d do:
 
 .. code-block:: bash
 
-   poetry shell
+   uv run python tidy3d_script.py
 
-And then run your commands. To return to the original shell, run ``exit``.
+If you want to work in an activated shell session:
 
-There are many more advanced options explained `here <https://python-poetry.org/docs/basic-usage/#activating-the-virtual-environment>`_.
+.. code-block:: bash
+
+   source .venv/bin/activate
+
+Then run your commands. To deactivate the environment, run ``deactivate``.
+
+There are many more options explained in the `uv project documentation <https://docs.astral.sh/uv/guides/projects/>`_.
 
 Publishing Package
 ^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -89,8 +87,8 @@ To upload the package to PyPI:
 
 .. code-block:: bash
 
-   poetry build
+   uv build
 
-   poetry publish
+   uv publish
 
-Note that some `configuration <https://python-poetry.org/docs/cli/#publish>`_ must be set up before this would work properly.
+Note that some `configuration <https://docs.astral.sh/uv/guides/publish/>`_ must be set up before this works.

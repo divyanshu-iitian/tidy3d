@@ -26,6 +26,7 @@ local_settings.py
 *.egg
 *.egg-info/
 .installed.cfg
+!uv.lock
 MANIFEST
 build/
 build_docs/

@@ -71,7 +71,7 @@ If those overrides are omitted, deployment targets are inferred from `release_ty
 #### `tidy3d-python-client-deploy.yml`
 - Manual deployment entry point (can also be called from the release orchestrator).
 - Requires selecting at least one of `deploy_testpypi` or `deploy_pypi`.
-- Builds the distribution with Poetry, uploads artifacts, and publishes via Twine.
+- Builds the distribution with uv, uploads artifacts, and publishes via Twine.
 - Emits a short deployment summary and fails if any requested target fails.
 
 ## Test Workflows
@@ -83,7 +83,7 @@ Primary CI workflow; it runs on PRs (`latest`, `develop`, `pre/*`), merge queue 
 - **Local tests**: Self-hosted Slurm runners on Python 3.10 and 3.13 (coverage enforced, diff-coverage comments for 3.13).
 - **Remote tests**: GitHub-hosted matrix across Windows, Linux, and macOS for Python 3.10–3.13.
 - **Optional suites**: CLI tests, version consistency checks, submodule validation (non-RC release tags only), and `tidy3d-extras` integration tests can be toggled via inputs.
-- **Extras integration tests**: When enabled on merge_group, runs basic smoke tests (4 configurations). When called from release workflow, runs full tests (10 configurations covering all architectures and Python 3.10/3.13).
+- **Extras integration tests**: When enabled on merge_group, runs basic smoke tests (4 configurations). When called from release workflow, runs full tests (6 configurations covering Linux/macOS/Windows on Python 3.10/3.13).
 - **Test type control**: `test_type` input ("basic" or "full") can override automatic selection for extras integration tests.
 - **Dynamic scope**: Determines which jobs to run based on the event (draft PRs, approvals, merge queue, manual overrides).
 - **Outputs**: `workflow_success` summarizes whether every required job succeeded; the release workflow uses this to decide if deployment can continue.
@@ -104,17 +104,15 @@ Dedicated integration test workflow for `tidy3d-extras` package. Tests the optio
   - macOS arm64 (`macos-latest`) - Python 3.10
   - Windows x64 (`windows-latest`) - Python 3.10
   - Windows x64 (`windows-latest`) - Python 3.13
-- **Full tests** (default for releases): 10 test configurations covering all architectures and Python versions
+- **Full tests** (default for releases): 6 test configurations across Python 3.10 and 3.13
   - Linux x86_64 (`ubuntu-latest`) - Python 3.10, 3.13
-  - Linux aarch64 (`linux-arm64`) - Python 3.10, 3.13
-  - macOS x86_64 (`macos-15-intel`) - Python 3.10, 3.13
   - macOS arm64 (`macos-latest`) - Python 3.10, 3.13
   - Windows x64 (`windows-latest`) - Python 3.10, 3.13
 
 **Key Features:**
 - **Test type control**: `test_type` input ("basic" or "full") determines scope
 - **Automatic selection**: Basic for merge_group (PR merges), full for release workflow
-- **Architecture coverage**: Full mode tests all runner architectures where wheels are built (x86_64, aarch64, arm64)
+- **Architecture coverage**: Full mode tests Linux/macOS/Windows release paths on Python 3.10 and 3.13
 - **Python version coverage**: Full mode tests both minimum supported (3.10) and latest (3.13) Python versions
 - **AWS CodeArtifact integration**: Authenticates with CodeArtifact to access private dependencies
 - **Comprehensive test coverage**: Includes doctests, extras license verification, and full test suite with coverage reporting
@@ -134,13 +132,13 @@ Scheduled at 05:00 UTC and also manually runnable. It fans out to:
 
 ### `tidy3d-python-client-update-lockfile.yml`
 
-Manual or called workflow that updates `poetry.lock`, authenticates against AWS CodeArtifact, and opens a PR with the refreshed lockfile. Requires `AWS_CODEARTIFACT_ACCESS_KEY` and `AWS_CODEARTIFACT_ACCESS_SECRET`.
+Manual or called workflow that updates `uv.lock`, authenticates against AWS CodeArtifact, and opens a PR with the refreshed lockfile. Requires `AWS_CODEARTIFACT_ACCESS_KEY` and `AWS_CODEARTIFACT_ACCESS_SECRET`.
 
 **Key inputs:**
 - `source_branch` – branch to checkout and update lockfile for (defaults to `develop`). Useful for updating lockfiles on feature branches or release branches.
 - `run_workflow` – boolean to enable/disable the workflow execution.
 
-The workflow creates a PR with branch name `chore/update-poetry-lock-{source_branch}` targeting the specified source branch.
+The workflow creates a PR with branch name `chore/update-uv-lock-{source_branch}` targeting the specified source branch.
 
 ## Documentation Workflows
 
@@ -243,9 +241,9 @@ Use these outputs when chaining workflows or when external automation needs to k
 ## AWS CodeArtifact Integration
 
 Private dependencies are sourced through AWS CodeArtifact:
-- Configured inside `tidy3d-python-client-update-lockfile.yml`.
+- Configured inside `tidy3d-python-client-update-lockfile.yml` and `tidy3d-extras-python-client-tests-integration.yml`.
 - Credentials come from `AWS_CODEARTIFACT_ACCESS_KEY` and `AWS_CODEARTIFACT_ACCESS_SECRET`.
-- The workflow injects a temporary auth token into Poetry before running `poetry update --lock`.
+- Workflows acquire a temporary auth token, authenticate uv, and resolve/install `tidy3d-extras` via the `extras` optional dependency.
 
 ## Related documentation
 

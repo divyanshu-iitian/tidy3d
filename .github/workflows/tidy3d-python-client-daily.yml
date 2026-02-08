@@ -16,6 +16,7 @@ jobs:
       pull-requests: write
     with:
       run-workflow: true
+    secrets: inherit # zizmor: ignore[secrets-inherit]
 
   daily-release:
     uses: ./.github/workflows/tidy3d-python-client-release.yml
