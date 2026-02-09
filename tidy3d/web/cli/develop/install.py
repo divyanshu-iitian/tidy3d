@@ -20,19 +20,16 @@ if TYPE_CHECKING:
     from typing import Optional
 
 __all__ = [
-    "activate_correct_poetry_python",
     "activate_uv_python",
     "configure_submodules",
     "get_install_directory_command",
     "install_development_environment",
-    "install_in_poetry",
     "install_in_uv",
     "uninstall_development_environment",
     "update_submodules_remote",
     "verify_development_environment",
     "verify_pandoc_is_installed_and_version_less_than_3",
     "verify_pipx_is_installed",
-    "verify_poetry_is_installed",
     "verify_sphinx_is_installed",
     "verify_uv_is_installed",
 ]
@@ -41,11 +38,6 @@ __all__ = [
 def activate_uv_python() -> None:
     """Ensure uv is available from the current shell."""
     echo_and_check_subprocess(["uv", "--version"])
-
-
-def activate_correct_poetry_python() -> None:
-    """Backward-compatible alias for the previous Poetry helper."""
-    activate_uv_python()
 
 
 def configure_submodules(args: Any = None) -> None:
@@ -148,11 +140,6 @@ def verify_uv_is_installed() -> bool:
     except (subprocess.CalledProcessError, FileNotFoundError) as exc:
         # This exception is raised if the command returned a non-zero exit status
         raise OSError("uv is not installed or not found in the system PATH.") from exc
-
-
-def verify_poetry_is_installed() -> bool:
-    """Backward-compatible alias for the previous Poetry checker."""
-    return verify_uv_is_installed()
 
 
 def verify_sphinx_is_installed() -> None:
@@ -282,22 +269,6 @@ def install_in_uv(env: str = "dev") -> int:
     activate_uv_python()
     echo_and_run_subprocess(["uv", "sync", "--frozen", "--extra", env])
     return 0
-
-
-@click.option(
-    "--env",
-    default="dev",
-    help="Deprecated alias. Use --env with `install-in-uv`.",
-    type=str,
-)
-@develop.command(
-    name="install-in-poetry",
-    hidden=True,
-    help="Deprecated alias for install-in-uv.",
-)
-def install_in_poetry(env: str = "dev") -> int:
-    """Deprecated alias for backward compatibility."""
-    return install_in_uv(env)
 
 
 @develop.command(
