@@ -24,6 +24,8 @@ from .time import SourceTimeType
 if TYPE_CHECKING:
     from typing import Optional
 
+    from tidy3d.components.autograd import AutogradFieldMap
+    from tidy3d.components.autograd.derivative_utils import DerivativeInfo
     from tidy3d.components.types import Ax
     from tidy3d.components.viz import PlotParams
 
@@ -65,6 +67,10 @@ class Source(Box, AbstractSource, ABC):
 
     _warn_traced_center = _warn_unsupported_traced_argument("center")
     _warn_traced_size = _warn_unsupported_traced_argument("size")
+
+    def _compute_derivatives(self, derivative_info: DerivativeInfo) -> AutogradFieldMap:
+        """Compute adjoint derivatives for source parameters."""
+        raise NotImplementedError(f"Can't compute derivative for 'Source': '{type(self)}'.")
 
     @field_validator("source_time")
     @classmethod

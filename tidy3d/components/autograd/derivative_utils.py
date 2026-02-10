@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING, Any, Optional
 import numpy as np
 from numpy.typing import NDArray
 
-from tidy3d.components.data.data_array import FreqDataArray, ScalarFieldDataArray
+from tidy3d.components.data.data_array import FreqDataArray, ScalarFieldDataArray, SpatialDataArray
 from tidy3d.components.data.utils import _zeros_like
 from tidy3d.components.types import ArrayLike, Bound
 from tidy3d.config import config
@@ -133,6 +133,9 @@ class DerivativeInfo:
     """Frequencies at which the adjoint gradient should be computed."""
 
     # Optional fields with defaults
+
+    source_time_scaling: Optional[FreqDataArray | float] = None
+    """Optional scaling from source time dependence for source gradients."""
 
     H_der_map: Optional[FieldDataDict] = None
     """Magnetic field gradient map.
@@ -1100,7 +1103,188 @@ def integrate_within_bounds(arr: xr.DataArray, dims: list[str], bounds: Bound) -
     return _arr.integrate(coord=dims_integrate)
 
 
+def compute_spatial_weights(
+    arr: SpatialDataArray, dims: tuple[str, ...] = ("x", "y", "z")
+) -> SpatialDataArray:
+    """Compute cell-size weights for spatial coordinates.
+
+    Parameters
+    ----------
+    arr : SpatialDataArray
+        Data array providing spatial coordinates.
+    dims : tuple[str, ...]
+        Spatial dimension names to include in the weights.
+
+    Returns
+    -------
+    SpatialDataArray
+        DataArray of weights broadcastable to ``arr``.
+    """
+
+    def _cell_size_weights(coord: np.ndarray) -> np.ndarray:
+        if coord.size <= 1:
+            return np.array([1.0], dtype=float)
+        deltas = np.diff(coord)
+        diff_left = np.pad(deltas, (1, 0), mode="edge")
+        diff_right = np.pad(deltas, (0, 1), mode="edge")
+        return 0.5 * (diff_left + diff_right)
+
+    weight_dims = []
+    weight_arrays = []
+    for dim in dims:
+        if dim not in arr.coords:
+            continue
+        coord = np.asarray(arr.coords[dim].data)
+        if coord.size <= 1:
+            continue
+        weight_dims.append(dim)
+        weight_arrays.append(_cell_size_weights(coord))
+
+    if not weight_dims:
+        return SpatialDataArray(1.0)
+
+    weights = np.ix_(*weight_arrays)
+    weights_data = weights[0]
+    for weight_array in weights[1:]:
+        weights_data = weights_data * weight_array
+
+    coords = {dim: np.asarray(arr.coords[dim].data) for dim in weight_dims}
+    return SpatialDataArray(weights_data, coords=coords, dims=tuple(weight_dims))
+
+
+def compute_source_weights(
+    field_data: SpatialDataArray,
+    adjoint_field: SpatialDataArray,
+    source_size: tuple[float, float, float],
+) -> SpatialDataArray:
+    """Compute spatial integration weights for source gradients."""
+    dims_to_integrate = tuple(
+        dim for dim in "xyz" if dim in field_data.coords and adjoint_field.sizes.get(dim, 0) > 1
+    )
+    weights = compute_spatial_weights(field_data, dims=dims_to_integrate)
+    scale = 1.0
+    for axis, dim in enumerate("xyz"):
+        if dim not in field_data.coords:
+            continue
+        if dim in dims_to_integrate and field_data.sizes.get(dim, 0) == 1:
+            axis_size = float(source_size[axis])
+            if axis_size > 0.0:
+                scale = scale * axis_size
+            elif axis_size == 0.0 and dim in adjoint_field.coords:
+                coord_vals = np.asarray(adjoint_field.coords[dim].data)
+                if coord_vals.size > 1:
+                    step = np.min(np.abs(np.diff(coord_vals)))
+                    if np.isfinite(step) and step > 0.0:
+                        scale = scale * step
+        if dim not in dims_to_integrate and field_data.sizes.get(dim, 0) > 1:
+            scale = scale / field_data.sizes[dim]
+    return weights * scale
+
+
+def transpose_interp_field_to_dataset(
+    adjoint_field: SpatialDataArray,
+    dataset_field: SpatialDataArray,
+    *,
+    center: tuple[float, float, float],
+) -> SpatialDataArray:
+    """Accumulate adjoint fields onto dataset coordinates using adjoint interpolation."""
+
+    def _align_freq(field: SpatialDataArray, target: SpatialDataArray) -> SpatialDataArray:
+        target_freqs = np.asarray(target.coords["f"].data)
+        source_freqs = np.asarray(field.coords["f"].data)
+        if target_freqs.size == source_freqs.size and np.allclose(
+            target_freqs, source_freqs, rtol=1e-12, atol=0.0
+        ):
+            return field
+        method = "nearest" if target_freqs.size <= 1 or source_freqs.size <= 1 else "linear"
+        return field.interp(
+            {"f": target_freqs},
+            method=method,
+            kwargs={"bounds_error": False, "fill_value": 0.0},
+        ).fillna(0.0)
+
+    def _transpose_interp_axis(
+        field_values: np.ndarray, field_coords_1d: np.ndarray, param_coords_1d: np.ndarray
+    ) -> np.ndarray:
+        if param_coords_1d.size == 1:
+            return field_values.sum(axis=0, keepdims=True)
+        if np.any(param_coords_1d[1:] < param_coords_1d[:-1]):
+            raise ValueError("Spatial coordinates must be sorted before computing derivatives.")
+
+        n_param = param_coords_1d.size
+        n_field = field_values.shape[0]
+        field_values_2d = field_values.reshape(n_field, -1)
+
+        param_index_upper = np.searchsorted(param_coords_1d, field_coords_1d, side="right")
+        param_index_upper = np.clip(param_index_upper, 1, n_param - 1)
+        param_index_lower = param_index_upper - 1
+
+        segment_width = param_coords_1d[param_index_upper] - param_coords_1d[param_index_lower]
+        segment_width = np.where(segment_width == 0, 1.0, segment_width)
+        frac_upper = (field_coords_1d - param_coords_1d[param_index_lower]) / segment_width
+        frac_upper = np.clip(frac_upper, 0.0, 1.0)
+
+        w_lower = (1.0 - frac_upper)[:, None]
+        w_upper = frac_upper[:, None]
+
+        param_values_2d = np.zeros((n_param, field_values_2d.shape[1]), dtype=field_values.dtype)
+        np.add.at(param_values_2d, param_index_lower, field_values_2d * w_lower)
+        np.add.at(param_values_2d, param_index_upper, field_values_2d * w_upper)
+
+        return param_values_2d.reshape((n_param,) + field_values.shape[1:])
+
+    def _interp_axis(
+        arr: np.ndarray, axis: int, field_axis: np.ndarray, param_axis: np.ndarray
+    ) -> np.ndarray:
+        moved = np.moveaxis(arr, axis, 0)
+        moved = _transpose_interp_axis(moved, field_axis, param_axis)
+        return np.moveaxis(moved, 0, axis)
+
+    center = tuple(get_static(val) for val in center)
+    aligned = _align_freq(adjoint_field, dataset_field)
+    weights = compute_spatial_weights(aligned, dims=tuple("xyz"))
+    if weights.size > 1:
+        weights = weights.transpose(*weights.dims)
+    weighted = aligned * weights
+
+    field_coords = {
+        dim: np.asarray(weighted.coords[dim].data) for dim in weighted.dims if dim in "xyz"
+    }
+    param_coords = {}
+    for axis, dim in enumerate("xyz"):
+        if dim in dataset_field.coords:
+            param_coords[dim] = np.asarray(dataset_field.coords[dim].data) + center[axis]
+
+    values = np.asarray(weighted.data)
+    dims = list(weighted.dims)
+    for dim in "xyz":
+        if dim not in field_coords or dim not in param_coords:
+            continue
+        axis_index = dims.index(dim)
+        values = _interp_axis(values, axis_index, field_coords[dim], param_coords[dim])
+
+    out_coords = {dim: np.asarray(dataset_field.coords[dim].data) for dim in dataset_field.dims}
+    result = SpatialDataArray(values, coords=out_coords, dims=tuple(dims))
+    if tuple(dims) != tuple(dataset_field.dims):
+        result = result.transpose(*dataset_field.dims)
+    return result
+
+
+def get_frequency_omega(
+    field_data: SpatialDataArray, frequencies: ArrayLike
+) -> FreqDataArray | float:
+    """Return angular frequency aligned with field_data frequencies."""
+    if "f" in field_data.dims:
+        omega = 2 * np.pi * np.asarray(field_data.coords["f"].data)
+        return FreqDataArray(omega, coords={"f": np.asarray(field_data.coords["f"].data)})
+    return 2 * np.pi * float(np.asarray(frequencies).squeeze())
+
+
 __all__ = [
     "DerivativeInfo",
+    "compute_source_weights",
+    "compute_spatial_weights",
+    "get_frequency_omega",
     "integrate_within_bounds",
+    "transpose_interp_field_to_dataset",
 ]

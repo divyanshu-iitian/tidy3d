@@ -6,6 +6,7 @@ from abc import ABC
 from math import cos, isclose, sin
 from typing import TYPE_CHECKING, Any, Literal, Optional
 
+import numpy as np
 from pydantic import Field
 
 from tidy3d.components.base import cached_property
@@ -14,10 +15,14 @@ from tidy3d.components.data.validators import validate_can_interpolate, validate
 from tidy3d.components.types import Polarization
 from tidy3d.components.validators import assert_single_freq_in_range, warn_if_dataset_none
 from tidy3d.constants import MICROMETER
+from tidy3d.log import log
 
 from .base import Source
 
 if TYPE_CHECKING:
+    from tidy3d.components.autograd import AutogradFieldMap
+    from tidy3d.components.autograd.derivative_utils import DerivativeInfo
+
     from .time import SourceTimeType
 
 
@@ -218,3 +223,58 @@ class CustomCurrentSource(ReverseInterpolatedSource):
     _current_dataset_none_warning = warn_if_dataset_none("current_dataset")
     _current_dataset_single_freq = assert_single_freq_in_range("current_dataset")
     _can_interpolate = validate_can_interpolate("current_dataset")
+
+    def _compute_derivatives(self, derivative_info: DerivativeInfo) -> AutogradFieldMap:
+        """Compute derivatives with respect to CustomCurrentSource parameters."""
+        from tidy3d.components.autograd.derivative_utils import (
+            transpose_interp_field_to_dataset,
+        )
+
+        if self.current_dataset is None:
+            return {tuple(path): 0.0 for path in derivative_info.paths}
+
+        derivative_map = {}
+        center = tuple(self.center)
+        h_adj = derivative_info.H_adj or {}
+        e_adj = derivative_info.E_adj or {}
+
+        for field_path in derivative_info.paths:
+            field_path = tuple(field_path)
+            if len(field_path) < 2 or field_path[0] != "current_dataset":
+                log.warning(
+                    f"Unsupported traced source path '{field_path}' for CustomCurrentSource."
+                )
+                derivative_map[field_path] = 0.0
+                continue
+
+            field_name = field_path[1]
+            if (
+                len(field_name) != 2
+                or field_name[0] not in ("E", "H")
+                or field_name[1] not in ("x", "y", "z")
+            ):
+                log.warning(f"Unsupported field component '{field_name}' in CustomCurrentSource.")
+                derivative_map[field_path] = 0.0
+                continue
+
+            field_data = getattr(self.current_dataset, field_name, None)
+            if field_data is None:
+                raise ValueError(f"Cannot find field '{field_name}' in current dataset.")
+
+            if field_name.startswith("H"):
+                adjoint_field = h_adj.get(field_name)
+                component_sign = -1.0
+            else:  # "E" case
+                adjoint_field = e_adj.get(field_name)
+                component_sign = 1.0
+
+            adjoint_on_dataset = transpose_interp_field_to_dataset(
+                adjoint_field, field_data, center=center
+            )
+            vjp_field = 0.5 * np.real(
+                derivative_info.source_time_scaling * adjoint_on_dataset * component_sign
+            )
+
+            derivative_map[field_path] = vjp_field.transpose(*field_data.dims).values
+
+        return derivative_map

@@ -22,7 +22,7 @@ from tidy3d.components.validators import (
     warn_backward_waist_distance,
     warn_if_dataset_none,
 )
-from tidy3d.constants import GLANCING_CUTOFF, MICROMETER, RADIAN, inf
+from tidy3d.constants import EPSILON_0, GLANCING_CUTOFF, MICROMETER, RADIAN, inf
 from tidy3d.exceptions import SetupError
 from tidy3d.log import log
 
@@ -32,6 +32,9 @@ if TYPE_CHECKING:
     from numpy.typing import NDArray
 
     from tidy3d.compat import Self
+    from tidy3d.components.autograd import AutogradFieldMap
+    from tidy3d.components.autograd.derivative_utils import DerivativeInfo
+    from tidy3d.components.data.data_array import ScalarFieldDataArray
     from tidy3d.components.types import Ax, Coordinate
 
 # width of Chebyshev grid used for broadband sources (in units of pulse width)
@@ -247,6 +250,113 @@ class CustomFieldSource(FieldSource, PlanarSource):
                 if tangential_field in val.field_components:
                     return self
         raise SetupError("No tangential field found in the suppled 'field_dataset'.")
+
+    def _compute_derivatives(self, derivative_info: DerivativeInfo) -> AutogradFieldMap:
+        """Compute derivatives with respect to CustomFieldSource parameters."""
+        from tidy3d.components.autograd.derivative_utils import (
+            compute_spatial_weights,
+            get_frequency_omega,
+            transpose_interp_field_to_dataset,
+        )
+
+        if self.field_dataset is None:
+            return {tuple(path): 0.0 for path in derivative_info.paths}
+
+        derivative_map = {}
+        center = tuple(self.center)
+        e_adj = derivative_info.E_adj or {}
+        h_adj = derivative_info.H_adj or {}
+        if self.injection_axis is None:
+            return {tuple(path): 0.0 for path in derivative_info.paths}
+
+        for field_path in derivative_info.paths:
+            field_path = tuple(field_path)
+            if len(field_path) < 2 or field_path[0] != "field_dataset":
+                log.warning(f"Unsupported traced source path '{field_path}' for CustomFieldSource.")
+                derivative_map[field_path] = 0.0
+                continue
+
+            field_name = field_path[1]
+            field_data = getattr(self.field_dataset, field_name, None)
+            if field_data is None:
+                derivative_map[field_path] = 0.0
+                continue
+
+            if (
+                len(field_name) != 2
+                or field_name[0] not in ("E", "H")
+                or field_name[1] not in ("x", "y", "z")
+            ):
+                log.warning(f"Unsupported field component '{field_name}' in CustomFieldSource.")
+                derivative_map[field_path] = 0.0
+                continue
+
+            component_axis = "xyz".index(field_name[1])
+            if component_axis == self.injection_axis:
+                derivative_map[field_path] = np.zeros_like(field_data.data)
+                continue
+
+            def _get_adjoint_and_sign(
+                *,
+                field_name: str,
+                injection_axis: int,
+                component_axis: int,
+                e_adj: dict[str, ScalarFieldDataArray],
+                h_adj: dict[str, ScalarFieldDataArray],
+            ) -> tuple[ScalarFieldDataArray, float]:
+                # n x e determines which orthogonal component couples (and its sign)
+                n_vec = np.eye(3)[injection_axis]
+                e_vec = np.eye(3)[component_axis]
+                cross = np.cross(n_vec, e_vec)
+
+                if not np.any(cross):
+                    return None, 0.0  # indicates "no gradient"
+
+                target_axis = int(np.flatnonzero(cross)[0])
+                component_sign = float(cross[target_axis])
+
+                if field_name.startswith("E"):
+                    target_component = f"H{'xyz'[target_axis]}"
+                    adjoint_field = h_adj.get(target_component)
+                else:
+                    target_component = f"E{'xyz'[target_axis]}"
+                    adjoint_field = e_adj.get(target_component)
+
+                return adjoint_field, component_sign
+
+            adjoint_field, component_sign = _get_adjoint_and_sign(
+                field_name=field_name,
+                injection_axis=self.injection_axis,
+                component_axis=component_axis,
+                e_adj=e_adj,
+                h_adj=h_adj,
+            )
+
+            if component_sign == 0.0:
+                # no gradient for injection_axis == component_axis
+                derivative_map[field_path] = np.zeros_like(field_data.data)
+                continue
+
+            adjoint_on_dataset = transpose_interp_field_to_dataset(
+                adjoint_field, field_data, center=center
+            )
+            size_element = compute_spatial_weights(field_data, dims=tuple("xyz"))
+            if size_element.size > 1:
+                size_element = size_element.transpose(*size_element.dims)
+
+            omega_da = get_frequency_omega(field_data, derivative_info.frequencies)
+
+            current_scale = omega_da * EPSILON_0 / size_element
+
+            vjp_field = 0.5 * np.real(
+                component_sign
+                * current_scale
+                * derivative_info.source_time_scaling
+                * adjoint_on_dataset
+            )
+            derivative_map[field_path] = vjp_field.transpose(*field_data.dims).values
+
+        return derivative_map
 
 
 """ Source current profiles defined by (1) angle or (2) desired mode. Sets theta and phi angles."""

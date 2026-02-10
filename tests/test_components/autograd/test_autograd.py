@@ -3355,7 +3355,7 @@ def test_frequency_coordinate_alignment():
     result_subset = _slice_field_data(
         field_data_multi, slice(freqs_multi.index(2e14), 1 + freqs_multi.index(2e14))
     )
-    assert result_subset["Ex"].sizes["f"] == 1
+    assert result_subset["Ex"].sizes["f"] == 1, f"got {result_subset['Ex'].sizes['f']}"
 
     # Selecting non-existent frequency should fail
     with pytest.raises(IndexError):
