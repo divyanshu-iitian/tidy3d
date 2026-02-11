@@ -2609,3 +2609,87 @@ def test_baseband_source_plot():
     _, ax = plt.subplots()
     cst.plot(times, ax=ax)
     plt.close()
+
+
+def test_transmission_line_Z0_matrix():
+    """Test that TransmissionLineDataset.Z0_matrix correctly converts diagonal Z0 to full matrix."""
+    from tidy3d.components.data.data_array import (
+        CurrentFreqModeDataArray,
+        ImpedanceFreqModeDataArray,
+        VoltageFreqModeDataArray,
+    )
+    from tidy3d.components.microwave.data.dataset import TransmissionLineDataset
+
+    # Create test data with 2 frequencies and 3 modes
+    freqs = [1e14, 2e14]
+    mode_indices = [0, 1, 2]
+
+    # Create Z0 with unique values for each (freq, mode) pair
+    Z0_values = np.array(
+        [
+            [50.0, 75.0, 100.0],  # freq 0: mode 0 = 50, mode 1 = 75, mode 2 = 100
+            [60.0, 80.0, 110.0],  # freq 1: mode 0 = 60, mode 1 = 80, mode 2 = 110
+        ]
+    )
+    Z0_data = ImpedanceFreqModeDataArray(Z0_values, coords={"f": freqs, "mode_index": mode_indices})
+
+    # Create dummy voltage and current data
+    voltage_data = VoltageFreqModeDataArray(
+        np.ones((2, 3), dtype=complex), coords={"f": freqs, "mode_index": mode_indices}
+    )
+    current_data = CurrentFreqModeDataArray(
+        np.ones((2, 3), dtype=complex), coords={"f": freqs, "mode_index": mode_indices}
+    )
+
+    # Create TransmissionLineDataset
+    tl_data = TransmissionLineDataset(
+        Z0=Z0_data, voltage_coeffs=voltage_data, current_coeffs=current_data
+    )
+
+    # Get the Z0_matrix
+    Z0_matrix = tl_data.Z0_matrix
+
+    # Test 1: Check shape
+    assert Z0_matrix.shape == (2, 3, 3), (
+        f"Z0_matrix shape should be (2, 3, 3), got {Z0_matrix.shape}"
+    )
+
+    # Test 2: Check dimensions
+    assert set(Z0_matrix.dims) == {"f", "mode_index_out", "mode_index_in"}, (
+        f"Z0_matrix dimensions should be (f, mode_index_out, mode_index_in), got {Z0_matrix.dims}"
+    )
+
+    # Test 3: Check coordinates
+    assert np.allclose(Z0_matrix.coords["f"].values, freqs), (
+        "Z0_matrix frequency coordinates don't match"
+    )
+    assert np.allclose(Z0_matrix.coords["mode_index_out"].values, mode_indices), (
+        "Z0_matrix mode_index_out coordinates don't match"
+    )
+    assert np.allclose(Z0_matrix.coords["mode_index_in"].values, mode_indices), (
+        "Z0_matrix mode_index_in coordinates don't match"
+    )
+
+    # Test 4: Check diagonal elements match original Z0
+    for f_idx, f in enumerate(freqs):
+        for m_idx, m in enumerate(mode_indices):
+            diagonal_value = Z0_matrix.sel(
+                f=f, mode_index_out=m, mode_index_in=m, method="nearest"
+            ).values
+            expected_value = Z0_values[f_idx, m_idx]
+            assert np.isclose(diagonal_value, expected_value), (
+                f"Diagonal element at f={f}, mode={m} should be {expected_value}, got {diagonal_value}"
+            )
+
+    # Test 5: Check off-diagonal elements are zero
+    for _f_idx, f in enumerate(freqs):
+        for i, m_out in enumerate(mode_indices):
+            for j, m_in in enumerate(mode_indices):
+                if i != j:  # Off-diagonal
+                    off_diag_value = Z0_matrix.sel(
+                        f=f, mode_index_out=m_out, mode_index_in=m_in, method="nearest"
+                    ).values
+                    assert np.isclose(off_diag_value, 0.0), (
+                        f"Off-diagonal element at f={f}, mode_out={m_out}, mode_in={m_in} "
+                        f"should be 0, got {off_diag_value}"
+                    )

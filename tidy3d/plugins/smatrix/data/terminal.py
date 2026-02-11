@@ -13,7 +13,7 @@ from tidy3d.components.microwave.base import MicrowaveBaseModel
 from tidy3d.constants import C_0
 from tidy3d.plugins.smatrix.component_modelers.terminal import TerminalComponentModeler
 from tidy3d.plugins.smatrix.data.base import AbstractComponentModelerData
-from tidy3d.plugins.smatrix.data.data_array import PortDataArray, TerminalPortDataArray
+from tidy3d.plugins.smatrix.data.data_array import TerminalPortDataArray
 from tidy3d.plugins.smatrix.ports.types import LumpedPortType
 from tidy3d.plugins.smatrix.types import SParamDef
 from tidy3d.plugins.smatrix.utils import (
@@ -32,17 +32,19 @@ if TYPE_CHECKING:
     from tidy3d.components.data.monitor_data import MonitorData
     from tidy3d.components.data.sim_data import SimulationData
     from tidy3d.components.microwave.data.monitor_data import AntennaMetricsData
-    from tidy3d.plugins.smatrix.data.data_array import PortNameDataArray
+    from tidy3d.plugins.smatrix.data.data_array import PortDataArray, PortNameDataArray
     from tidy3d.plugins.smatrix.types import NetworkIndex
 
 
 class MicrowaveSMatrixData(MicrowaveBaseModel):
     """Stores the computed S-matrix and reference impedances for the terminal ports."""
 
-    port_reference_impedances: Optional[PortDataArray] = Field(
+    port_reference_impedances: Optional[TerminalPortDataArray] = Field(
         None,
         title="Port Reference Impedances",
-        description="Reference impedance for each port used in the S-parameter calculation. This is optional and may not be present if not specified or computed.",
+        description="Reference impedance matrix for each port used in the S-parameter calculation. "
+        "Has dimensions (f, port_out, port_in) to support coupled impedances from TerminalWavePort. "
+        "For WavePort and LumpedPort, the impedance matrix is diagonal.",
     )
 
     data: TerminalPortDataArray = Field(
@@ -215,7 +217,9 @@ class TerminalComponentModelerData(AbstractComponentModelerData, MicrowaveBaseMo
             else:
                 # Collect corresponding mode_data
                 mode_data = mode_map[port._mode_monitor_name]
-                for mode_index in port._mode_indices:
+                for mode_index in port._mode_indices(
+                    mode_spec=self.modeler._resolved_mode_specs.get(port.name)
+                ):
                     network_index = self.modeler.network_index(port, mode_index)
                     idx = smatrix.data.indexes["port_in"].get_loc(network_index)
                     shifts_vec[idx] = port_shifts.sel(port=shift_name).values
@@ -280,8 +284,8 @@ class TerminalComponentModelerData(AbstractComponentModelerData, MicrowaveBaseMo
         :class:`.MonitorData`
             Normalized monitor data scaled to the desired port amplitude.
         """
-        port, mode_index = self.modeler.network_dict[port_index]
-        sim_data_port = self.data[self.modeler.get_task_name(port, mode_index)]
+        task_name = self.modeler.task_name_from_index(port_index)
+        sim_data_port = self.data[task_name]
         monitor_data = sim_data_port[monitor_name]
         if not isinstance(a_port, FreqDataArray):
             freqs = list(monitor_data.monitor.freqs)
@@ -471,6 +475,35 @@ class TerminalComponentModelerData(AbstractComponentModelerData, MicrowaveBaseMo
         )
         return s_to_z(s_matrix=s_matrix.data, reference=reference, s_param_def=s_param_def)
 
+    def renormalize_smatrix(
+        self,
+        smatrix: MicrowaveSMatrixData,
+        new_reference: Union[complex, PortDataArray],
+    ) -> MicrowaveSMatrixData:
+        """Renormalize S-matrix to a new reference impedance.
+
+        This method allows converting an S-matrix computed with one set of reference
+        impedances to an equivalent S-matrix with a different set of reference impedances.
+        This is useful for comparing simulation results with measurements that use a
+        standard reference impedance (e.g., 50 ohms).
+
+        Parameters
+        ----------
+        smatrix : :class:`.MicrowaveSMatrixData`
+            S-matrix data with original reference impedances stored in
+            ``smatrix.port_reference_impedances``.
+        new_reference : Union[complex, :class:`.PortDataArray`]
+            New reference impedance(s). Can be a single complex value
+            (applied uniformly to all ports) or a :class:`.PortDataArray`
+            with per-port, frequency-dependent values.
+
+        Returns
+        -------
+        :class:`.MicrowaveSMatrixData`
+            S-matrix renormalized to the new reference impedance.
+        """
+        raise NotImplementedError("Renormalization algorithm to be implemented")
+
     @cached_property
     def port_voltage_current_matrices(self) -> tuple[TerminalPortDataArray, TerminalPortDataArray]:
         """Compute voltage and current matrices for all port combinations.
@@ -507,8 +540,7 @@ class TerminalComponentModelerData(AbstractComponentModelerData, MicrowaveBaseMo
         port_current_matrix = port_voltage_matrix.copy(deep=True)
 
         for source_index in self.modeler.matrix_indices_run_sim:
-            port, mode_index = self.modeler.network_dict[source_index]
-            task_name = self.modeler.get_task_name(port, mode_index)
+            task_name = self.modeler.task_name_from_index(source_index)
             sim_data = self.data[task_name]
             port_voltages, port_currents = _compute_port_voltages_currents(self.modeler, sim_data)
             indexer = {"port_in": source_index}

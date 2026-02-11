@@ -56,6 +56,9 @@ DIM_ATTRS = {
     "t": {"units": SECOND, "long_name": "time"},
     "direction": {"long_name": "propagation direction"},
     "mode_index": {"long_name": "mode index"},
+    "terminal_index": {"long_name": "terminal index"},
+    "terminal_index_out": {"long_name": "output terminal index"},
+    "terminal_index_in": {"long_name": "input terminal index"},
     "eme_port_index": {"long_name": "EME port index"},
     "eme_cell_index": {"long_name": "EME cell index"},
     "mode_index_in": {"long_name": "mode index in"},
@@ -286,7 +289,8 @@ class DataArray(xr.DataArray):
         sub_group = f_handle.create_group(group_path)
         sub_group[DATA_ARRAY_VALUE_NAME] = get_static(self.data)
         for key, val in self.coords.items():
-            if val.dtype == "<U1":
+            if str(val.dtype).startswith("<U") or str(val.dtype).startswith("U"):
+                # Convert Unicode strings to list for HDF5 storage
                 sub_group[key] = val.values.tolist()
             else:
                 sub_group[key] = val
@@ -614,6 +618,32 @@ class FreqVoltageDataArray(DataArray):
     )
 
 
+class ModeDataArray(DataArray):
+    """Mode index data array.
+    Example
+    -------
+    >>> mode_index = np.arange(4)
+    >>> coords = dict(mode_index=mode_index)
+    >>> data = ModeDataArray((1+1j) * np.random.random(4), coords=coords)
+    """
+
+    __slots__ = ()
+    _dims = ("mode_index",)
+
+
+class TerminalDataArray(DataArray):
+    """Terminal index data array.
+    Example
+    -------
+    >>> terminal_index = np.arange(5)
+    >>> coords = dict(terminal_index=terminal_index)
+    >>> data = TerminalDataArray((1+1j) * np.random.random(5), coords=coords)
+    """
+
+    __slots__ = ()
+    _dims = ("terminal_index",)
+
+
 class FreqModeDataArray(DataArray):
     """Array over frequency and mode index.
 
@@ -627,6 +657,68 @@ class FreqModeDataArray(DataArray):
 
     __slots__ = ()
     _dims = ("f", "mode_index")
+
+
+class FreqTerminalDataArray(DataArray):
+    """Array over frequency and terminal index.
+
+    Example
+    -------
+    >>> f = [2e14, 3e14]
+    >>> terminal_index = np.arange(5)
+    >>> coords = dict(f=f, terminal_index=terminal_index)
+    >>> fd = FreqTerminalDataArray((1+1j) * np.random.random((2, 5)), coords=coords)
+    """
+
+    __slots__ = ()
+    _dims = ("f", "terminal_index")
+
+
+class FreqModeModeDataArray(DataArray):
+    """Array over frequency, mode index, and mode index.
+    Example
+    -------
+    >>> f = [2e14, 3e14]
+    >>> mode_index_out = np.arange(5)
+    >>> mode_index_in = np.arange(5)
+    >>> coords = dict(f=f, mode_index_out=mode_index_out, mode_index_in=mode_index_in)
+    >>> fd = FreqModeModeDataArray((1+1j) * np.random.random((2, 5, 5)), coords=coords)
+    """
+
+    __slots__ = ()
+    _dims = ("f", "mode_index_out", "mode_index_in")
+
+
+class FreqTerminalModeDataArray(DataArray):
+    """Array over frequency, terminal index, and mode index.
+
+    Example
+    -------
+    >>> f = [2e14, 3e14]
+    >>> mode_index = np.arange(5)
+    >>> terminal_index = np.arange(2)
+    >>> coords = dict(f=f, terminal_index=terminal_index, mode_index=mode_index)
+    >>> fd = FreqTerminalModeDataArray((1+1j) * np.random.random((2, 2, 5)), coords=coords)
+    """
+
+    __slots__ = ()
+    _dims = ("f", "terminal_index", "mode_index")
+
+
+class FreqTerminalTerminalDataArray(DataArray):
+    """Array over frequency, terminal index, and terminal index.
+
+    Example
+    -------
+    >>> f = [2e14, 3e14]
+    >>> terminal_index_out = np.arange(2)
+    >>> terminal_index_in = np.arange(2)
+    >>> coords = dict(f=f, terminal_index_out=terminal_index_out, terminal_index_in=terminal_index_in)
+    >>> fd = FreqTerminalTerminalDataArray((1+1j) * np.random.random((2, 2, 2)), coords=coords)
+    """
+
+    __slots__ = ()
+    _dims = ("f", "terminal_index_out", "terminal_index_in")
 
 
 class TimeDataArray(DataArray):
@@ -927,6 +1019,24 @@ class ScalarModeFieldCylindricalDataArray(AbstractSpatialDataArray):
 
     __slots__ = ()
     _dims = ("rho", "theta", "axial", "f", "mode_index")
+
+
+class ScalarTerminalFieldDataArray(AbstractSpatialDataArray):
+    """Spatial distribution of a terminal field in frequency-domain as a function of terminal index.
+
+    Example
+    -------
+    >>> x = [1,2]
+    >>> y = [2,3,4]
+    >>> z = [3,4,5,6]
+    >>> f = [2e14, 3e14]
+    >>> terminal_index = np.arange(3)
+    >>> coords = dict(x=x, y=y, z=z, f=f, terminal_index=terminal_index)
+    >>> fd = ScalarTerminalFieldDataArray((1+1j) * np.random.random((2,3,4,2,3)), coords=coords)
+    """
+
+    __slots__ = ()
+    _dims = ("x", "y", "z", "f", "terminal_index")
 
 
 class FluxDataArray(DataArray):
@@ -1528,6 +1638,39 @@ class VoltageFreqModeDataArray(VoltageArray, FreqModeDataArray):
     __slots__ = ()
 
 
+class VoltageFreqTerminalDataArray(VoltageArray, FreqTerminalDataArray):
+    """Voltage data array in frequency-terminal domain.
+
+    Example
+    -------
+    >>> import numpy as np
+    >>> f = [2e9, 3e9]
+    >>> terminal_index = np.arange(2)
+    >>> coords = dict(f=f, terminal_index=terminal_index)
+    >>> data = np.random.random((2, 2)) + 1j * np.random.random((2, 2))
+    >>> vftd = VoltageFreqTerminalDataArray(data, coords=coords)
+    """
+
+    __slots__ = ()
+
+
+class VoltageFreqTerminalModeDataArray(VoltageArray, FreqTerminalModeDataArray):
+    """Voltage transformation matrix data array from modes to terminals in frequency domain.
+
+    Example
+    -------
+    >>> import numpy as np
+    >>> f = [2e9, 3e9]
+    >>> terminal_index = np.arange(2)
+    >>> mode_index = [0, 1]
+    >>> coords = dict(f=f, terminal_index=terminal_index, mode_index=mode_index)
+    >>> data = np.random.random((2, 2, 2)) + 1j * np.random.random((2, 2, 2))
+    >>> vtransform = VoltageFreqTerminalModeDataArray(data, coords=coords)
+    """
+
+    __slots__ = ()
+
+
 # Current arrays
 class CurrentFreqDataArray(CurrentArray, FreqDataArray):
     """Current data array in frequency domain.
@@ -1575,7 +1718,63 @@ class CurrentFreqModeDataArray(CurrentArray, FreqModeDataArray):
     __slots__ = ()
 
 
+class CurrentFreqTerminalDataArray(CurrentArray, FreqTerminalDataArray):
+    """Current data array in frequency-terminal domain.
+    Example
+    -------
+    >>> import numpy as np
+    >>> f = [2e9, 3e9]
+    >>> terminal_index = np.arange(5)
+    >>> coords = dict(f=f, terminal_index=terminal_index)
+    >>> data = np.random.random((2, 5)) + 1j * np.random.random((2, 5))
+    >>> cftd = CurrentFreqTerminalDataArray(data, coords=coords)
+    """
+
+    __slots__ = ()
+
+
+class CurrentFreqTerminalModeDataArray(CurrentArray, FreqTerminalModeDataArray):
+    """Current transformation matrix data array from modes to terminals in frequency domain.
+
+    Example
+    -------
+    >>> import numpy as np
+    >>> f = [2e9, 3e9]
+    >>> mode_index = [0, 1]
+    >>> terminal_index = np.arange(2)
+    >>> coords = dict(f=f, terminal_index=terminal_index, mode_index=mode_index)
+    >>> data = np.random.random((2, 2, 2)) + 1j * np.random.random((2, 2, 2))
+    >>> itransform = CurrentFreqTerminalModeDataArray(data, coords=coords)
+    """
+
+    __slots__ = ()
+
+
 # Impedance arrays
+class ImpedanceModeDataArray(ImpedanceArray, ModeDataArray):
+    """Impedance data array in mode index domain.
+    Example
+    -------
+    >>> mode_index = np.arange(4)
+    >>> coords = dict(mode_index=mode_index)
+    >>> data = ImpedanceModeDataArray((1+1j) * np.random.random(4), coords=coords)
+    """
+
+    __slots__ = ()
+
+
+class ImpedanceTerminalDataArray(ImpedanceArray, TerminalDataArray):
+    """Impedance data array in terminal index domain.
+    Example
+    -------
+    >>> terminal_index = np.arange(5)
+    >>> coords = dict(terminal_index=terminal_index)
+    >>> data = ImpedanceTerminalDataArray((1+1j) * np.random.random(5), coords=coords)
+    """
+
+    __slots__ = ()
+
+
 class ImpedanceFreqDataArray(ImpedanceArray, FreqDataArray):
     """Impedance data array in frequency domain.
 
@@ -1617,6 +1816,40 @@ class ImpedanceFreqModeDataArray(ImpedanceArray, FreqModeDataArray):
     >>> coords = dict(f=f, mode_index=mode_index)
     >>> data = 50.0 + 10.0 * np.random.random((2, 2))
     >>> zfmd = ImpedanceFreqModeDataArray(data, coords=coords)
+    """
+
+    __slots__ = ()
+
+
+class ImpedanceFreqModeModeDataArray(ImpedanceArray, FreqModeModeDataArray):
+    """Impedance matrix data array between modes in frequency domain.
+
+    Example
+    -------
+    >>> import numpy as np
+    >>> f = [2e9, 3e9]
+    >>> mode_index_out = np.arange(2)
+    >>> mode_index_in = np.arange(2)
+    >>> coords = dict(f=f, mode_index_out=mode_index_out, mode_index_in=mode_index_in)
+    >>> data = ImpedanceFreqModeModeDataArray(50.0 + 10.0 * np.random.random((2, 2, 2)), coords=coords)
+    >>> zfmmd = data
+    """
+
+    __slots__ = ()
+
+
+class ImpedanceFreqTerminalTerminalDataArray(ImpedanceArray, FreqTerminalTerminalDataArray):
+    """Impedance matrix data array between terminals in frequency domain.
+
+    Example
+    -------
+    >>> import numpy as np
+    >>> f = [2e9, 3e9]
+    >>> terminal_index_out = np.arange(2)
+    >>> terminal_index_in = np.arange(2)
+    >>> coords = dict(f=f, terminal_index_out=terminal_index_out, terminal_index_in=terminal_index_in)
+    >>> data = ImpedanceFreqTerminalTerminalDataArray(50.0 + 10.0 * np.random.random((2, 2, 2)), coords=coords)
+    >>> zfttd = data
     """
 
     __slots__ = ()
@@ -1667,6 +1900,7 @@ DATA_ARRAY_TYPES = [
     ScalarFieldDataArray,
     ScalarFieldTimeDataArray,
     ScalarModeFieldDataArray,
+    ScalarTerminalFieldDataArray,
     FluxDataArray,
     FluxTimeDataArray,
     ModeAmpsDataArray,
@@ -1677,11 +1911,16 @@ DATA_ARRAY_TYPES = [
     FieldProjectionCartesianDataArray,
     FieldProjectionKSpaceDataArray,
     DiffractionDataArray,
+    ModeDataArray,
+    TerminalDataArray,
     FreqModeDataArray,
     FreqDataArray,
     TimeDataArray,
     FreqModeDataArray,
     FreqVoltageDataArray,
+    FreqTerminalDataArray,
+    FreqTerminalModeDataArray,
+    FreqTerminalTerminalDataArray,
     TriangleMeshDataArray,
     HeatDataArray,
     EMEScalarFieldDataArray,
@@ -1705,12 +1944,21 @@ DATA_ARRAY_TYPES = [
     VoltageFreqDataArray,
     VoltageTimeDataArray,
     VoltageFreqModeDataArray,
+    VoltageFreqTerminalDataArray,
+    VoltageFreqTerminalModeDataArray,
     CurrentFreqDataArray,
     CurrentTimeDataArray,
     CurrentFreqModeDataArray,
+    CurrentFreqTerminalDataArray,
+    CurrentFreqTerminalModeDataArray,
+    ImpedanceModeDataArray,
+    ImpedanceTerminalDataArray,
     ImpedanceFreqDataArray,
     ImpedanceTimeDataArray,
     ImpedanceFreqModeDataArray,
+    FreqModeModeDataArray,
+    ImpedanceFreqModeModeDataArray,
+    ImpedanceFreqTerminalTerminalDataArray,
 ]
 DATA_ARRAY_MAP = {data_array.__name__: data_array for data_array in DATA_ARRAY_TYPES}
 
@@ -1724,11 +1972,20 @@ IndexedDataArrayTypes = Union[
 
 IntegralResultType = Union[FreqDataArray, FreqModeDataArray, TimeDataArray]
 VoltageIntegralResultType = Union[
-    VoltageFreqDataArray, VoltageFreqModeDataArray, VoltageTimeDataArray
+    VoltageFreqDataArray,
+    VoltageFreqModeDataArray,
+    VoltageTimeDataArray,
+    VoltageFreqTerminalModeDataArray,
 ]
 CurrentIntegralResultType = Union[
-    CurrentFreqDataArray, CurrentFreqModeDataArray, CurrentTimeDataArray
+    CurrentFreqDataArray,
+    CurrentFreqModeDataArray,
+    CurrentTimeDataArray,
+    CurrentFreqTerminalModeDataArray,
 ]
 ImpedanceResultType = Union[
-    ImpedanceFreqDataArray, ImpedanceFreqModeDataArray, ImpedanceTimeDataArray
+    ImpedanceFreqDataArray,
+    ImpedanceFreqModeDataArray,
+    ImpedanceTimeDataArray,
+    ImpedanceFreqTerminalTerminalDataArray,
 ]

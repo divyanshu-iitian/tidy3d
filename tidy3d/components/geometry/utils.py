@@ -147,12 +147,21 @@ def merging_geometries_on_plane(
         shapes_by_prop = defaultdict(list)
         for prop, shape, _ in shapes:
             shapes_by_prop[prop].append(shape)
-        # union shapes of same property
+        # union shapes of same property, handling zero-area geometries (LineStrings, Points)
+        # separately since .buffer(0) collapses them to empty
+        _zero_area_types = ("LineString", "MultiLineString", "Point", "MultiPoint")
         results = []
         for prop, shapes in shapes_by_prop.items():
-            unionized = shapely.union_all(shapes).buffer(0).normalize()
-            if not unionized.is_empty:
-                results.append((prop, unionized))
+            polys = [s for s in shapes if s.geom_type not in _zero_area_types]
+            zero_area = [s for s in shapes if s.geom_type in _zero_area_types]
+            if polys:
+                unionized = shapely.union_all(polys).buffer(0).normalize()
+                if not unionized.is_empty:
+                    results.append((prop, unionized))
+            if zero_area:
+                unionized = shapely.union_all(zero_area).normalize()
+                if not unionized.is_empty:
+                    results.append((prop, unionized))
         return results
 
     background_shapes = []

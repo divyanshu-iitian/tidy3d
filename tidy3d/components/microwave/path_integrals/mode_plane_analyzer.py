@@ -20,6 +20,7 @@ from tidy3d.components.geometry.utils import (
     merging_geometries_on_plane,
     snap_box_to_grid,
 )
+from tidy3d.components.grid.corner_finder import N_SHAPELY_QUAD_SEGS, SHAPELY_CLEANUP
 from tidy3d.components.medium import LossyMetalMedium
 from tidy3d.components.validators import assert_plane
 from tidy3d.exceptions import SetupError
@@ -89,12 +90,19 @@ class ModePlaneAnalyzer(Box):
 
         return (tuple(min_b_2d_list), max_b)
 
+    @staticmethod
+    def _is_conductor(med: Medium) -> bool:
+        return med.is_pec or isinstance(med, LossyMetalMedium)
+
     def _get_isolated_conductors_as_shapely(
         self,
         plane: Box,
         structures: list[Structure],
+        interior_disjoint_geometries: bool = True,
     ) -> list[Shapely]:
-        """Find and merge all conductor structures that intersect the given plane.
+        """Find and merge all conductor structures that intersect the given plane. The geometries
+        are ordered by their center coordinates from left to right, and bottom to top if their horizontal
+        axis is identical.
 
         Parameters
         ----------
@@ -102,6 +110,8 @@ class ModePlaneAnalyzer(Box):
             The plane to check for conductor intersections
         structures : list[Structure]
             List of all simulation structures to analyze
+        interior_disjoint_geometries: bool = True
+            If ``True``, geometries of different properties on the plane must be interior disjoint.
 
         Returns
         -------
@@ -110,17 +120,20 @@ class ModePlaneAnalyzer(Box):
             that intersect with the given plane
         """
 
-        def is_conductor(med: Medium) -> bool:
-            return med.is_pec or isinstance(med, LossyMetalMedium)
-
         geometry_list = [structure.geometry for structure in structures]
-        # For metal, we don't distinguish between LossyMetal and PEC,
-        # so they'll be merged to PEC. Other materials are considered as dielectric.
-        prop_list = [is_conductor(structure.medium) for structure in structures]
+        prop_list = [self._is_conductor(structure.medium) for structure in structures]
         # merge geometries
-        geos = merging_geometries_on_plane(geometry_list, plane, prop_list)
+        geos = merging_geometries_on_plane(
+            geometry_list,
+            plane,
+            prop_list,
+            interior_disjoint_geometries=interior_disjoint_geometries,
+            cleanup=SHAPELY_CLEANUP,
+            quad_segs=N_SHAPELY_QUAD_SEGS,
+        )
         conductor_geos = [item[1] for item in geos if item[0]]
         shapely_list = flatten_shapely_geometries(conductor_geos, keep_types=(Polygon, LineString))
+        shapely_list = sorted(shapely_list, key=lambda x: (x.centroid.x, x.centroid.y))
         return shapely_list
 
     def _filter_conductors_touching_sim_bounds(
@@ -180,7 +193,7 @@ class ModePlaneAnalyzer(Box):
         sim_box: Box,
     ) -> tuple[list[Box], list[Shapely]]:
         """Returns bounding boxes that encompass each isolated conductor
-        in the mode plane.
+        in the mode plane, as well as the list of conductor shapely geometries.
 
         This method identifies isolated conductor geometries in the given plane.
         The paths are snapped to the simulation grid
@@ -265,7 +278,7 @@ class ModePlaneAnalyzer(Box):
                     "Failed to automatically generate path specification because a generated path "
                     "specification extends outside the mode solving plane bounds. This issue can be fixed "
                     "by enlarging the mode solving plane and ensuring that there is a buffer of at "
-                    "least 2 grid cells between the mode solving plane bounds and the nearest conductors."
+                    "least 2 grid cells between the mode solving plane bounds and the nearest conductors. "
                     "Alternatively, enforce a smaller grid around the conductors in the mode plane, "
                     "which may resolve the issue."
                 )

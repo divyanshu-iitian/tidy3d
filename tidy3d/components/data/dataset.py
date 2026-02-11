@@ -26,6 +26,7 @@ from .data_array import (
     ScalarFieldTimeDataArray,
     ScalarModeFieldCylindricalDataArray,
     ScalarModeFieldDataArray,
+    ScalarTerminalFieldDataArray,
     TimeDataArray,
     TriangleMeshDataArray,
 )
@@ -770,6 +771,63 @@ class ModeSolverDataset(ElectromagneticFieldDataset, ModeFreqDataset):
             "Once the 'ModeSolver' is constructed, one may call '.plot_field()' on the object and "
             "the modes will be computed and displayed with 'Simulation' overlay."
         )
+
+
+class TerminalFieldDataset(ElectromagneticFieldDataset, FreqDataset):
+    """Dataset storing scalar components of E and H fields as a function of freq. and terminal_index.
+
+    This dataset is similar to ModeSolverDataset but uses terminal_index instead of mode_index.
+    Inherits from FreqDataset to support frequency interpolation via _interp_in_freq_update_dict.
+
+    Example
+    -------
+    >>> x = [-1,1]
+    >>> y = [0]
+    >>> z = [-3,-1,1,3]
+    >>> f = [2e14, 3e14]
+    >>> terminal_index = np.arange(3)
+    >>> field_coords = dict(x=x, y=y, z=z, f=f, terminal_index=terminal_index)
+    >>> field = ScalarTerminalFieldDataArray((1+1j)*np.random.random((2,1,4,2,3)), coords=field_coords)
+    >>> data = TerminalFieldDataset(
+    ...     Ex=field,
+    ...     Ey=field,
+    ...     Ez=field,
+    ...     Hx=field,
+    ...     Hy=field,
+    ...     Hz=field,
+    ... )
+    """
+
+    Ex: Optional[ScalarTerminalFieldDataArray] = Field(
+        None,
+        title="Ex",
+        description="Spatial distribution of the x-component of the electric field for each terminal.",
+    )
+    Ey: Optional[ScalarTerminalFieldDataArray] = Field(
+        None,
+        title="Ey",
+        description="Spatial distribution of the y-component of the electric field for each terminal.",
+    )
+    Ez: Optional[ScalarTerminalFieldDataArray] = Field(
+        None,
+        title="Ez",
+        description="Spatial distribution of the z-component of the electric field for each terminal.",
+    )
+    Hx: Optional[ScalarTerminalFieldDataArray] = Field(
+        None,
+        title="Hx",
+        description="Spatial distribution of the x-component of the magnetic field for each terminal.",
+    )
+    Hy: Optional[ScalarTerminalFieldDataArray] = Field(
+        None,
+        title="Hy",
+        description="Spatial distribution of the y-component of the magnetic field for each terminal.",
+    )
+    Hz: Optional[ScalarTerminalFieldDataArray] = Field(
+        None,
+        title="Hz",
+        description="Spatial distribution of the z-component of the magnetic field for each terminal.",
+    )
 
 
 class AbstractMediumPropertyDataset(AbstractFieldDataset, ABC):

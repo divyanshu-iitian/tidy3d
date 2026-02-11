@@ -29,7 +29,7 @@ from tidy3d.plugins.smatrix.data.data_array import PortNameDataArray
 from tidy3d.plugins.smatrix.ports.base_lumped import AbstractLumpedPort
 from tidy3d.plugins.smatrix.utils import s_to_z, validate_square_matrix
 
-from ...utils import AssertLogLevel, run_emulated
+from ...utils import AssertLogLevel, AssertLogStr, run_emulated
 from .terminal_component_modeler_def import (
     make_basic_filter_terminals,
     make_coaxial_component_modeler,
@@ -1597,9 +1597,12 @@ def test_internal_construct_smatrix_with_port_vi(monkeypatch):
         return voltage, current
 
     # Mock port reference impedances to return frequency-dependent per-port Zref
+    # Build a diagonal 3D impedance matrix (f, port_out, port_in)
     def mock_port_impedances(modeler_data):
-        coords = {"f": np.array(freqs), "port": port_names}
-        return PortDataArray(Zref, coords=coords)
+        num_ports = len(port_names)
+        Zref_3d = Zref[:, :, None] * np.eye(num_ports)
+        coords = {"f": np.array(freqs), "port_out": port_names, "port_in": port_names}
+        return TerminalPortDataArray(Zref_3d, coords=coords)
 
     # Apply monkeypatches in all import locations
     monkeypatch.setattr(
@@ -2264,7 +2267,7 @@ def test_wave_port_mode_index_validation():
         direction="+",
         mode_index=0,
     )
-    assert port._mode_indices == (0,)
+    assert port._mode_indices() == (0,)
 
     # Invalid: index greater than number of modes
     with pytest.raises(ValidationError):
@@ -2286,7 +2289,7 @@ def test_wave_port_mode_index_validation():
         direction="+",
         mode_selection=[0, 2],
     )
-    assert port._mode_indices == (0, 2)
+    assert port._mode_indices() == (0, 2)
 
     # Valid: None (use all modes)
     port = WavePort(
@@ -2297,7 +2300,7 @@ def test_wave_port_mode_index_validation():
         direction="+",
         mode_selection=None,
     )
-    assert port._mode_indices == (0, 1, 2)
+    assert port._mode_indices() == (0, 1, 2)
 
     # Invalid: negative index
     with pytest.raises(ValidationError, match="non-negative"):
@@ -2333,6 +2336,45 @@ def test_wave_port_mode_index_validation():
         )
 
 
+def test_wave_port_multimode_absorption_warning():
+    """Test that WavePort warns when absorber is enabled with multiple modes."""
+    # Create mode_spec with 3 modes
+    mode_spec = td.MicrowaveModeSpec(num_modes=3)
+
+    # Test 1: Single mode with absorber=True - should NOT warn
+    with AssertLogStr("WARNING", excludes_str="multimode"):
+        port = WavePort(
+            center=(0, 0, -10),
+            size=(0, 2, 2),
+            name="port_single_mode",
+            mode_spec=td.MicrowaveModeSpec(num_modes=1),
+            direction="+",
+            absorber=True,
+        )
+
+    # Test 2: Multiple modes with absorber=True - SHOULD warn
+    with AssertLogStr("WARNING", contains_str="multimode"):
+        port = WavePort(
+            center=(0, 0, -10),
+            size=(0, 2, 2),
+            name="port_multimode",
+            mode_spec=mode_spec,
+            direction="+",
+            absorber=True,
+        )
+
+    # Test 3: Multiple modes with absorber=False - should NOT warn
+    with AssertLogStr("WARNING", excludes_str="multimode"):
+        port = WavePort(
+            center=(0, 0, -10),
+            size=(0, 2, 2),
+            name="port_no_absorber",
+            mode_spec=mode_spec,
+            direction="+",
+            absorber=False,
+        )
+
+
 def test_wave_port_mode_index_with_modeler():
     """Test that WavePort.mode_index works correctly with TerminalComponentModeler."""
     z_grid = td.UniformGrid(dl=1 * 1e3)
@@ -2354,7 +2396,7 @@ def test_wave_port_mode_index_with_modeler():
     )
 
     # Verify the port has only the selected modes
-    assert port._mode_indices == (0, 2)
+    assert port._mode_indices() == (0, 2)
 
     # Create a simple simulation to test with
     sim = td.Simulation(

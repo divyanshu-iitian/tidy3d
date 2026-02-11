@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from abc import abstractmethod
-from typing import TYPE_CHECKING, Optional
+from typing import TYPE_CHECKING, Any, Optional
 
 from pydantic import Field, PositiveInt
 
@@ -86,12 +86,16 @@ class AbstractLumpedPort(AbstractTerminalPort):
         """Field monitor to compute port current."""
 
     def to_monitors(
-        self, freqs: FreqArray, snap_center: Optional[float] = None, grid: Grid = None
+        self,
+        freqs: FreqArray,
+        snap_center: Optional[float] = None,
+        grid: Optional[Grid] = None,
+        **kwargs: Any,
     ) -> list[FieldMonitor]:
         """Field monitors to compute port voltage and current."""
         return [
-            self.to_voltage_monitor(freqs, snap_center, grid),
-            self.to_current_monitor(freqs, snap_center, grid),
+            self.to_voltage_monitor(freqs, snap_center, grid),  # type: ignore[call-arg]
+            self.to_current_monitor(freqs, snap_center, grid),  # type: ignore[call-arg]
         ]
 
     @abstractmethod
