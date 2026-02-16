@@ -155,7 +155,7 @@ def port_reference_impedances(modeler_data: TerminalComponentModelerData) -> Ter
     first_sim_index = modeler_data.modeler.matrix_indices_run_sim[0]
     port, selection_index = modeler_data.modeler.network_dict[first_sim_index]
     if isinstance(port, TerminalWavePort):
-        task_name = modeler_data.modeler.get_task_name(port=port, terminal_index=selection_index)
+        task_name = modeler_data.modeler.get_task_name(port=port, terminal_label=selection_index)
     elif isinstance(port, WavePort):
         task_name = modeler_data.modeler.get_task_name(port=port, mode_index=selection_index)
     else:
@@ -178,10 +178,10 @@ def port_reference_impedances(modeler_data: TerminalComponentModelerData) -> Ter
                 processed_ports.add(port.name)
                 ref_Z0_matrix = port.get_reference_impedance_matrix(sim_data)
 
-                # Extract dimension names (e.g., mode_index_out/in or terminal_index_out/in)
+                # Extract dimension names (e.g., mode_index_out/in or terminal_label_out/in)
                 is_mode_based = "mode_index_out" in ref_Z0_matrix.dims
                 # Determine kwarg name for network_index based on dimension type
-                idx_kwarg = "mode_index" if is_mode_based else "terminal_index"
+                idx_kwarg = "mode_index" if is_mode_based else "terminal_label"
                 idx_out_name = f"{idx_kwarg}_out"
                 idx_in_name = f"{idx_kwarg}_in"
 
@@ -275,8 +275,8 @@ def _compute_port_voltages_currents(
                 V_data, I_data = compute_port_VI(port, sim_data)
                 wave_port_cache_results = (port, V_data, I_data)
 
-            # Use mode_index for WavePort, terminal_index for TerminalWavePort
-            index_dim = "mode_index" if isinstance(port, WavePort) else "terminal_index"
+            # Use mode_index for WavePort, terminal_label for TerminalWavePort
+            index_dim = "mode_index" if isinstance(port, WavePort) else "terminal_label"
             V_out = wave_port_cache_results[1].sel({index_dim: selection_index})
             I_out = wave_port_cache_results[2].sel({index_dim: selection_index})
 

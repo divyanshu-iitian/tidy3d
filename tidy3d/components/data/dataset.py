@@ -774,9 +774,9 @@ class ModeSolverDataset(ElectromagneticFieldDataset, ModeFreqDataset):
 
 
 class TerminalFieldDataset(ElectromagneticFieldDataset, FreqDataset):
-    """Dataset storing scalar components of E and H fields as a function of freq. and terminal_index.
+    """Dataset storing scalar components of E and H fields as a function of freq. and terminal_label.
 
-    This dataset is similar to ModeSolverDataset but uses terminal_index instead of mode_index.
+    This dataset is similar to ModeSolverDataset but uses terminal_label instead of mode_index.
     Inherits from FreqDataset to support frequency interpolation via _interp_in_freq_update_dict.
 
     Example
@@ -785,8 +785,8 @@ class TerminalFieldDataset(ElectromagneticFieldDataset, FreqDataset):
     >>> y = [0]
     >>> z = [-3,-1,1,3]
     >>> f = [2e14, 3e14]
-    >>> terminal_index = np.arange(3)
-    >>> field_coords = dict(x=x, y=y, z=z, f=f, terminal_index=terminal_index)
+    >>> terminal_label = ["t0", "t1", "t2"]
+    >>> field_coords = dict(x=x, y=y, z=z, f=f, terminal_label=terminal_label)
     >>> field = ScalarTerminalFieldDataArray((1+1j)*np.random.random((2,1,4,2,3)), coords=field_coords)
     >>> data = TerminalFieldDataset(
     ...     Ex=field,

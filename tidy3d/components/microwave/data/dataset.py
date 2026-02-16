@@ -132,7 +132,7 @@ class TransmissionLineTerminalDataset(AbstractTransmissionLineDataset):
         return xr.apply_ufunc(
             np.linalg.inv,
             self.voltage_transform,
-            input_core_dims=[["terminal_index", "mode_index"]],
-            output_core_dims=[["terminal_index", "mode_index"]],
+            input_core_dims=[["terminal_label", "mode_index"]],
+            output_core_dims=[["terminal_label", "mode_index"]],
             vectorize=True,
         )

@@ -1012,10 +1012,10 @@ class TerminalComponentModeler(AbstractComponentModeler, MicrowaveBaseModel):
     def network_index(
         port: TerminalPortType,
         mode_index: Optional[int] = None,
-        terminal_index: Optional[str] = None,
+        terminal_label: Optional[str] = None,
     ) -> NetworkIndex:
         """Converts the port, and a ``mode_index`` when the port is a :class:`.WavePort`,
-        or a ``terminal_index`` when the port is a :class:`.TerminalWavePort`, to a unique string specifier.
+        or a ``terminal_label`` when the port is a :class:`.TerminalWavePort`, to a unique string specifier.
 
         Parameters
         ----------
@@ -1024,7 +1024,7 @@ class TerminalComponentModeler(AbstractComponentModeler, MicrowaveBaseModel):
         mode_index : Optional[int]
             Selects a single mode from those supported by the ``port``, which is only used when
             the ``port`` is a :class:`.WavePort`
-        terminal_index : Optional[str]
+        terminal_label : Optional[str]
             Selects a single terminal from those supported by the ``port``, which is only used when
             the ``port`` is a :class:`.TerminalWavePort`
         Returns
@@ -1033,7 +1033,7 @@ class TerminalComponentModeler(AbstractComponentModeler, MicrowaveBaseModel):
             A unique string that is used to identify the row/column of the scattering matrix.
         """
         return TerminalComponentModeler.get_task_name(
-            port=port, mode_index=mode_index, terminal_index=terminal_index
+            port=port, mode_index=mode_index, terminal_label=terminal_label
         )
 
     @cached_property
@@ -1048,9 +1048,9 @@ class TerminalComponentModeler(AbstractComponentModeler, MicrowaveBaseModel):
                     key = self.network_index(port, mode_index=mode_index)
                     network_dict[key] = (port, mode_index)
             elif isinstance(port, TerminalWavePort):
-                for terminal_index in self._resolved_mode_specs[port.name]._terminal_indices:
-                    key = self.network_index(port, terminal_index=terminal_index)
-                    network_dict[key] = (port, terminal_index)
+                for terminal_label in self._resolved_mode_specs[port.name]._terminal_indices:
+                    key = self.network_index(port, terminal_label=terminal_label)
+                    network_dict[key] = (port, terminal_label)
             else:
                 key = self.network_index(port, None)
                 network_dict[key] = (port, None)
@@ -1080,8 +1080,8 @@ class TerminalComponentModeler(AbstractComponentModeler, MicrowaveBaseModel):
                 ):
                     matrix_indices.append(self.network_index(port, mode_index=mode_index))
             elif isinstance(port, TerminalWavePort):
-                for terminal_index in self._resolved_mode_specs[port.name]._terminal_indices:
-                    matrix_indices.append(self.network_index(port, terminal_index=terminal_index))
+                for terminal_label in self._resolved_mode_specs[port.name]._terminal_indices:
+                    matrix_indices.append(self.network_index(port, terminal_label=terminal_label))
             else:
                 matrix_indices.append(self.network_index(port))
         return tuple(matrix_indices)
@@ -1472,9 +1472,9 @@ class TerminalComponentModeler(AbstractComponentModeler, MicrowaveBaseModel):
             # Source is placed just before the field monitor of the port
             mode_src_pos = port.center[port.injection_axis] + self._shift_value_signed(port)
             resolved_spec = self._resolved_mode_specs[port.name]
-            # use terminal_index if TerminalWavePort, otherwise use mode_index
+            # use terminal_label if TerminalWavePort, otherwise use mode_index
             if isinstance(port, TerminalWavePort):
-                index_kwargs["terminal_index"] = selection_index
+                index_kwargs["terminal_label"] = selection_index
             else:
                 index_kwargs["mode_index"] = selection_index
             port_source = port.to_source(
@@ -1777,7 +1777,7 @@ class TerminalComponentModeler(AbstractComponentModeler, MicrowaveBaseModel):
         """Compute task name for a given network index without constructing simulations."""
         port, selection_index = self.network_dict[source_index]
         if isinstance(port, TerminalWavePort):
-            return self.get_task_name(port=port, terminal_index=selection_index)
+            return self.get_task_name(port=port, terminal_label=selection_index)
         elif isinstance(port, WavePort):
             return self.get_task_name(port=port, mode_index=selection_index)
         else:

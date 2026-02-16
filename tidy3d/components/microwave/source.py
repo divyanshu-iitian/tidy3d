@@ -38,7 +38,7 @@ class MicrowaveTerminalSource(AbstractModeSource):
     ...     size=(10, 10, 0),
     ...     source_time=pulse,
     ...     mode_spec=terminal_spec,
-    ...     terminal_index="port1",
+    ...     terminal_label="port1",
     ...     direction='+'
     ... )
 
@@ -57,20 +57,20 @@ class MicrowaveTerminalSource(AbstractModeSource):
         "Defines how voltage, current, and impedance are computed for each terminal.",
     )
 
-    terminal_index: str = Field(
+    terminal_label: str = Field(
         ...,
-        title="Terminal Index",
+        title="Terminal Label",
         description="String identifier for the terminal to excite. Must match the label of "
         "a terminal (single-ended or differential pair).",
     )
 
     @model_validator(mode="after")
-    def _validate_terminal_index(self) -> Self:
-        """Validate that terminal_index exists in mode_spec terminal indices."""
+    def _validate_terminal_label(self) -> Self:
+        """Validate that terminal_label exists in mode_spec terminal indices."""
         terminal_indices = self.mode_spec._terminal_indices
-        if self.terminal_index not in terminal_indices:
+        if self.terminal_label not in terminal_indices:
             raise ValueError(
-                f"terminal_index '{self.terminal_index}' not found in mode_spec. "
+                f"terminal_label '{self.terminal_label}' not found in mode_spec. "
                 f"Available terminals: {terminal_indices}"
             )
 

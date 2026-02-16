@@ -56,9 +56,9 @@ DIM_ATTRS = {
     "t": {"units": SECOND, "long_name": "time"},
     "direction": {"long_name": "propagation direction"},
     "mode_index": {"long_name": "mode index"},
-    "terminal_index": {"long_name": "terminal index"},
-    "terminal_index_out": {"long_name": "output terminal index"},
-    "terminal_index_in": {"long_name": "input terminal index"},
+    "terminal_label": {"long_name": "terminal label"},
+    "terminal_label_out": {"long_name": "output terminal label"},
+    "terminal_label_in": {"long_name": "input terminal label"},
     "eme_port_index": {"long_name": "EME port index"},
     "eme_cell_index": {"long_name": "EME cell index"},
     "mode_index_in": {"long_name": "mode index in"},
@@ -635,13 +635,13 @@ class TerminalDataArray(DataArray):
     """Terminal index data array.
     Example
     -------
-    >>> terminal_index = np.arange(5)
-    >>> coords = dict(terminal_index=terminal_index)
+    >>> terminal_label = ["t0", "t1", "t2", "t3", "t4"]
+    >>> coords = dict(terminal_label=terminal_label)
     >>> data = TerminalDataArray((1+1j) * np.random.random(5), coords=coords)
     """
 
     __slots__ = ()
-    _dims = ("terminal_index",)
+    _dims = ("terminal_label",)
 
 
 class FreqModeDataArray(DataArray):
@@ -665,13 +665,13 @@ class FreqTerminalDataArray(DataArray):
     Example
     -------
     >>> f = [2e14, 3e14]
-    >>> terminal_index = np.arange(5)
-    >>> coords = dict(f=f, terminal_index=terminal_index)
+    >>> terminal_label = ["t0", "t1", "t2", "t3", "t4"]
+    >>> coords = dict(f=f, terminal_label=terminal_label)
     >>> fd = FreqTerminalDataArray((1+1j) * np.random.random((2, 5)), coords=coords)
     """
 
     __slots__ = ()
-    _dims = ("f", "terminal_index")
+    _dims = ("f", "terminal_label")
 
 
 class FreqModeModeDataArray(DataArray):
@@ -696,13 +696,13 @@ class FreqTerminalModeDataArray(DataArray):
     -------
     >>> f = [2e14, 3e14]
     >>> mode_index = np.arange(5)
-    >>> terminal_index = np.arange(2)
-    >>> coords = dict(f=f, terminal_index=terminal_index, mode_index=mode_index)
+    >>> terminal_label = ["t0", "t1"]
+    >>> coords = dict(f=f, terminal_label=terminal_label, mode_index=mode_index)
     >>> fd = FreqTerminalModeDataArray((1+1j) * np.random.random((2, 2, 5)), coords=coords)
     """
 
     __slots__ = ()
-    _dims = ("f", "terminal_index", "mode_index")
+    _dims = ("f", "terminal_label", "mode_index")
 
 
 class FreqTerminalTerminalDataArray(DataArray):
@@ -711,14 +711,14 @@ class FreqTerminalTerminalDataArray(DataArray):
     Example
     -------
     >>> f = [2e14, 3e14]
-    >>> terminal_index_out = np.arange(2)
-    >>> terminal_index_in = np.arange(2)
-    >>> coords = dict(f=f, terminal_index_out=terminal_index_out, terminal_index_in=terminal_index_in)
+    >>> terminal_label_out = ["t0", "t1"]
+    >>> terminal_label_in = ["t0", "t1"]
+    >>> coords = dict(f=f, terminal_label_out=terminal_label_out, terminal_label_in=terminal_label_in)
     >>> fd = FreqTerminalTerminalDataArray((1+1j) * np.random.random((2, 2, 2)), coords=coords)
     """
 
     __slots__ = ()
-    _dims = ("f", "terminal_index_out", "terminal_index_in")
+    _dims = ("f", "terminal_label_out", "terminal_label_in")
 
 
 class TimeDataArray(DataArray):
@@ -1030,13 +1030,13 @@ class ScalarTerminalFieldDataArray(AbstractSpatialDataArray):
     >>> y = [2,3,4]
     >>> z = [3,4,5,6]
     >>> f = [2e14, 3e14]
-    >>> terminal_index = np.arange(3)
-    >>> coords = dict(x=x, y=y, z=z, f=f, terminal_index=terminal_index)
+    >>> terminal_label = ["t0", "t1", "t2"]
+    >>> coords = dict(x=x, y=y, z=z, f=f, terminal_label=terminal_label)
     >>> fd = ScalarTerminalFieldDataArray((1+1j) * np.random.random((2,3,4,2,3)), coords=coords)
     """
 
     __slots__ = ()
-    _dims = ("x", "y", "z", "f", "terminal_index")
+    _dims = ("x", "y", "z", "f", "terminal_label")
 
 
 class FluxDataArray(DataArray):
@@ -1645,8 +1645,8 @@ class VoltageFreqTerminalDataArray(VoltageArray, FreqTerminalDataArray):
     -------
     >>> import numpy as np
     >>> f = [2e9, 3e9]
-    >>> terminal_index = np.arange(2)
-    >>> coords = dict(f=f, terminal_index=terminal_index)
+    >>> terminal_label = ["t0", "t1"]
+    >>> coords = dict(f=f, terminal_label=terminal_label)
     >>> data = np.random.random((2, 2)) + 1j * np.random.random((2, 2))
     >>> vftd = VoltageFreqTerminalDataArray(data, coords=coords)
     """
@@ -1661,9 +1661,9 @@ class VoltageFreqTerminalModeDataArray(VoltageArray, FreqTerminalModeDataArray):
     -------
     >>> import numpy as np
     >>> f = [2e9, 3e9]
-    >>> terminal_index = np.arange(2)
+    >>> terminal_label = ["t0", "t1"]
     >>> mode_index = [0, 1]
-    >>> coords = dict(f=f, terminal_index=terminal_index, mode_index=mode_index)
+    >>> coords = dict(f=f, terminal_label=terminal_label, mode_index=mode_index)
     >>> data = np.random.random((2, 2, 2)) + 1j * np.random.random((2, 2, 2))
     >>> vtransform = VoltageFreqTerminalModeDataArray(data, coords=coords)
     """
@@ -1724,8 +1724,8 @@ class CurrentFreqTerminalDataArray(CurrentArray, FreqTerminalDataArray):
     -------
     >>> import numpy as np
     >>> f = [2e9, 3e9]
-    >>> terminal_index = np.arange(5)
-    >>> coords = dict(f=f, terminal_index=terminal_index)
+    >>> terminal_label = ["t0", "t1", "t2", "t3", "t4"]
+    >>> coords = dict(f=f, terminal_label=terminal_label)
     >>> data = np.random.random((2, 5)) + 1j * np.random.random((2, 5))
     >>> cftd = CurrentFreqTerminalDataArray(data, coords=coords)
     """
@@ -1741,8 +1741,8 @@ class CurrentFreqTerminalModeDataArray(CurrentArray, FreqTerminalModeDataArray):
     >>> import numpy as np
     >>> f = [2e9, 3e9]
     >>> mode_index = [0, 1]
-    >>> terminal_index = np.arange(2)
-    >>> coords = dict(f=f, terminal_index=terminal_index, mode_index=mode_index)
+    >>> terminal_label = ["t0", "t1"]
+    >>> coords = dict(f=f, terminal_label=terminal_label, mode_index=mode_index)
     >>> data = np.random.random((2, 2, 2)) + 1j * np.random.random((2, 2, 2))
     >>> itransform = CurrentFreqTerminalModeDataArray(data, coords=coords)
     """
@@ -1767,8 +1767,8 @@ class ImpedanceTerminalDataArray(ImpedanceArray, TerminalDataArray):
     """Impedance data array in terminal index domain.
     Example
     -------
-    >>> terminal_index = np.arange(5)
-    >>> coords = dict(terminal_index=terminal_index)
+    >>> terminal_label = ["t0", "t1", "t2", "t3", "t4"]
+    >>> coords = dict(terminal_label=terminal_label)
     >>> data = ImpedanceTerminalDataArray((1+1j) * np.random.random(5), coords=coords)
     """
 
@@ -1845,9 +1845,9 @@ class ImpedanceFreqTerminalTerminalDataArray(ImpedanceArray, FreqTerminalTermina
     -------
     >>> import numpy as np
     >>> f = [2e9, 3e9]
-    >>> terminal_index_out = np.arange(2)
-    >>> terminal_index_in = np.arange(2)
-    >>> coords = dict(f=f, terminal_index_out=terminal_index_out, terminal_index_in=terminal_index_in)
+    >>> terminal_label_out = ["t0", "t1"]
+    >>> terminal_label_in = ["t0", "t1"]
+    >>> coords = dict(f=f, terminal_label_out=terminal_label_out, terminal_label_in=terminal_label_in)
     >>> data = ImpedanceFreqTerminalTerminalDataArray(50.0 + 10.0 * np.random.random((2, 2, 2)), coords=coords)
     >>> zfttd = data
     """

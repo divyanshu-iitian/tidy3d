@@ -275,7 +275,7 @@ class MicrowaveModeDataBase(MicrowaveBaseModel):
         Returns
         -------
         Optional[TerminalFieldDataset]
-            Dataset containing Ex, Ey, Ez, Hx, Hy, Hz field components indexed by terminal_index,
+            Dataset containing Ex, Ey, Ez, Hx, Hy, Hz field components indexed by terminal_label,
             or None if transmission_line_terminal_data is not set.
         """
         if self.transmission_line_terminal_data is None:

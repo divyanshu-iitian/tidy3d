@@ -1544,26 +1544,26 @@ class ModeSolver(Tidy3dBaseModel):
         Returns
         -------
         xr.DataArray
-            Transform matrix with dimensions (f, terminal_index, mode_index).
+            Transform matrix with dimensions (f, terminal_label, mode_index).
         """
         # Stack voltage/current data for each terminal across modes, then stack terminals
-        # Result: (f, terminal_index, mode_index)
+        # Result: (f, terminal_label, mode_index)
         stacked_list = []
         for terminal_label in terminal_labels:
             # Concat across modes for this terminal: list of FreqDataArray -> (f, mode_index)
             mode_data = xr.concat(input_list[terminal_label], dim="mode_index")
             stacked_list.append(mode_data)
 
-        # Stack all terminals: (f, mode_index) per terminal -> (f, terminal_index, mode_index)
-        result = xr.concat(stacked_list, dim="terminal_index")
-        result = result.assign_coords(terminal_index=terminal_labels)
+        # Stack all terminals: (f, mode_index) per terminal -> (f, terminal_label, mode_index)
+        result = xr.concat(stacked_list, dim="terminal_label")
+        result = result.assign_coords(terminal_label=terminal_labels)
 
         # Assign explicit mode_index coordinates
         num_modes = len(input_list[terminal_labels[0]])
         result = result.assign_coords(mode_index=np.arange(num_modes))
 
-        # Ensure dimension order is (f, terminal_index, mode_index)
-        result = result.transpose("f", "terminal_index", "mode_index")
+        # Ensure dimension order is (f, terminal_label, mode_index)
+        result = result.transpose("f", "terminal_label", "mode_index")
 
         return result
 
@@ -1652,9 +1652,9 @@ class ModeSolver(Tidy3dBaseModel):
         Returns
         -------
         TransmissionLineTerminalDataset
-            Dataset containing Z0 matrix (terminal_index_out × terminal_index_in),
-            voltage transformation matrix (terminal_index × mode_index),
-            and current transformation matrix (terminal_index × mode_index).
+            Dataset containing Z0 matrix (terminal_label_out × terminal_label_in),
+            voltage transformation matrix (terminal_label × mode_index),
+            and current transformation matrix (terminal_label × mode_index).
         """
         integrals_dict = self._make_path_integrals_for_terminal()
         impedance_definition = self.mode_spec.impedance_definition
@@ -1744,10 +1744,10 @@ class ModeSolver(Tidy3dBaseModel):
                 voltage_transform_arr,
                 coords={
                     "f": freqs,
-                    "terminal_index": out_terminal_labels,
+                    "terminal_label": out_terminal_labels,
                     "mode_index": mode_indices,
                 },
-                dims=["f", "terminal_index", "mode_index"],
+                dims=["f", "terminal_label", "mode_index"],
             )
         )
 
@@ -1757,10 +1757,10 @@ class ModeSolver(Tidy3dBaseModel):
                 current_transform_arr,
                 coords={
                     "f": freqs,
-                    "terminal_index": out_terminal_labels,
+                    "terminal_label": out_terminal_labels,
                     "mode_index": mode_indices,
                 },
-                dims=["f", "terminal_index", "mode_index"],
+                dims=["f", "terminal_label", "mode_index"],
             )
         )
 
@@ -1770,10 +1770,10 @@ class ModeSolver(Tidy3dBaseModel):
                 z0_arr,
                 coords={
                     "f": freqs,
-                    "terminal_index_out": out_terminal_labels,
-                    "terminal_index_in": out_terminal_labels,
+                    "terminal_label_out": out_terminal_labels,
+                    "terminal_label_in": out_terminal_labels,
                 },
-                dims=["f", "terminal_index_out", "terminal_index_in"],
+                dims=["f", "terminal_label_out", "terminal_label_in"],
             )
         )
 

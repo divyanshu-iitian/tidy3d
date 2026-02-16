@@ -201,7 +201,7 @@ class AbstractComponentModeler(ABC, Tidy3dBaseModel):
 
     @staticmethod
     def get_task_name(
-        port: PortType, mode_index: Optional[int] = None, terminal_index: Optional[str] = None
+        port: PortType, mode_index: Optional[int] = None, terminal_label: Optional[str] = None
     ) -> str:
         """Generates a standardized task name from a port object.
 
@@ -216,9 +216,9 @@ class AbstractComponentModeler(ABC, Tidy3dBaseModel):
             If provided, this index is appended
             to the port name (e.g., 'port_1@1'). Defaults to `None`, in which case the first
             mode is chosen by default.
-        terminal_index : Optional[str], optional
-            If provided, this index is appended
-            to the port name (e.g., 'port_1@1'). Defaults to `None`, in which case an error is raised
+        terminal_label : Optional[str], optional
+            If provided, this label is appended
+            to the port name (e.g., 'port_1@port1'). Defaults to `None`, in which case an error is raised
             if the port is a :class:`.TerminalWavePort`.
         Returns
         -------
@@ -245,9 +245,9 @@ class AbstractComponentModeler(ABC, Tidy3dBaseModel):
             return f"{port.name}@{port._mode_indices()[0]}"
         elif isinstance(port, TerminalWavePort):
             # TerminalWavePorts has no default
-            if terminal_index is None:
-                raise ValueError("'terminal_index' must be specified for a terminal port.")
-            return f"{port.name}@{terminal_index}"
+            if terminal_label is None:
+                raise ValueError("'terminal_label' must be specified for a terminal port.")
+            return f"{port.name}@{terminal_label}"
         else:
             # Modal ports default to 0
             if mode_index is not None:

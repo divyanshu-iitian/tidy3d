@@ -984,7 +984,7 @@ class TerminalWavePort(AbstractWavePort):
         self,
         source_time: SourceTimeType,
         snap_center: Optional[float] = None,
-        terminal_index: Optional[str] = None,
+        terminal_label: Optional[str] = None,
         mode_spec: Optional[MicrowaveModeSpecType] = None,
     ) -> MicrowaveTerminalSource:
         """Create a microwave terminal source from the wave port.
@@ -995,8 +995,8 @@ class TerminalWavePort(AbstractWavePort):
             Source time specification.
         snap_center : float, optional
             Position to snap the source center to along injection axis.
-        terminal_index : str, optional
-            Terminal index to inject. If None, uses the first terminal in mode_spec.
+        terminal_label : str, optional
+            Terminal label to inject. If None, uses the first terminal in mode_spec.
         mode_spec : MicrowaveModeSpecType, optional
             Resolved mode specification with integer num_modes. If None,
             uses self._mode_spec but raises SetupError if num_modes='auto'.
@@ -1006,14 +1006,14 @@ class TerminalWavePort(AbstractWavePort):
             center[self.injection_axis] = snap_center
         # Use provided mode_spec if given, otherwise fall back to self._mode_spec
         mode_spec = self._validate_resolved_mode_spec(mode_spec)
-        if terminal_index is None:
-            terminal_index = mode_spec._terminal_indices[0]
+        if terminal_label is None:
+            terminal_label = mode_spec._terminal_indices[0]
         return MicrowaveTerminalSource(
             center=center,
             size=self.size,
             source_time=source_time,
             mode_spec=mode_spec,
-            terminal_index=terminal_index,
+            terminal_label=terminal_label,
             direction=self.direction,
             name=self.name,
             frame=self.frame,
@@ -1033,8 +1033,8 @@ class TerminalWavePort(AbstractWavePort):
         amps = mode_data.amps
         fwd_amps = amps.sel(direction="+").squeeze()
         bwd_amps = amps.sel(direction="-").squeeze()
-        # Matrix multiply: voltage_transform[f, terminal_index, mode_index] @ amps[f, mode_index]
-        # to get voltage[f, terminal_index]
+        # Matrix multiply: voltage_transform[f, terminal_label, mode_index] @ amps[f, mode_index]
+        # to get voltage[f, terminal_label]
         return voltage_transform.dot(fwd_amps + bwd_amps, dim="mode_index")
 
     def compute_current(self, sim_data: SimulationData) -> CurrentFreqTerminalDataArray:
