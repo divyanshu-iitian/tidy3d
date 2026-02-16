@@ -21,7 +21,7 @@ if TYPE_CHECKING:
     from tidy3d.compat import Self
     from tidy3d.components.geometry.base import Box
     from tidy3d.components.grid.grid import Grid
-    from tidy3d.components.microwave.path_integrals.specs.impedance import ImpedanceDefinition
+    from tidy3d.components.microwave.types import ImpedanceDef
     from tidy3d.components.structure import Structure
     from tidy3d.components.types import Coordinate, Size, Symmetry
 
@@ -299,7 +299,7 @@ class MicrowaveTerminalModeSpec(MicrowaveModeSpec):
         return self
 
     @cached_property
-    def impedance_definition(self) -> ImpedanceDefinition:
+    def impedance_definition(self) -> ImpedanceDef:
         """Impedance definition (consistent across all terminals)."""
         return next(iter(self.impedance_specs.values())).impedance_definition
 

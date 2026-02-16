@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from abc import abstractmethod
-from enum import IntEnum
 from typing import TYPE_CHECKING, Optional, Union
 
 import numpy as np
@@ -22,25 +21,8 @@ from tidy3d.exceptions import SetupError
 if TYPE_CHECKING:
     from tidy3d.compat import Self
     from tidy3d.components.geometry.base import Box
+    from tidy3d.components.microwave.types import ImpedanceDef
     from tidy3d.components.types.base import Direction
-
-
-class ImpedanceDefinition(IntEnum):
-    """Enumeration of impedance calculation definitions.
-
-    Attributes
-    ----------
-    VI : int
-        Voltage-Current definition.
-    PI : int
-        Power-Current definition.
-    PV : int
-        Power-Voltage definition.
-    """
-
-    VI = 0
-    PI = 1
-    PV = 2
 
 
 class AbstractImpedanceSpec(MicrowaveBaseModel):
@@ -125,23 +107,23 @@ class CustomImpedanceSpec(AbstractImpedanceSpec):
         return self
 
     @property
-    def impedance_definition(self) -> ImpedanceDefinition:
+    def impedance_definition(self) -> ImpedanceDef:
         """Determine the impedance definition based on provided path specifications.
 
         Returns
         -------
-        ImpedanceDefinition
+        ImpedanceDef
             The impedance definition type:
             - VI: Both voltage and current specs provided.
             - PI: Only current spec provided.
             - PV: Only voltage spec provided.
         """
         if self.voltage_spec is not None and self.current_spec is not None:
-            return ImpedanceDefinition.VI
+            return "VI"
         elif self.current_spec is not None:
-            return ImpedanceDefinition.PI
+            return "PI"
         else:
-            return ImpedanceDefinition.PV
+            return "PV"
 
     def _check_path_integrals_within_box(self, box: Box) -> None:
         """Raise 'SetupError' if a path specification is defined outside a candidate box."""

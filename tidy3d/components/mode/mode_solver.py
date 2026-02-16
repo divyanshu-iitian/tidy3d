@@ -50,9 +50,6 @@ from tidy3d.components.microwave.path_integrals.factory import (
     make_path_integrals,
     make_path_integrals_for_terminal,
 )
-from tidy3d.components.microwave.path_integrals.specs.impedance import (
-    ImpedanceDefinition,
-)
 from tidy3d.components.monitor import ModeMonitor, ModeSolverMonitor
 from tidy3d.components.scene import Scene
 from tidy3d.components.simulation import Simulation
@@ -1690,12 +1687,12 @@ class ModeSolver(Tidy3dBaseModel):
         terminal_labels = list(integrals_dict.keys())
 
         # Determine which arrays are needed based on impedance definition
-        # VI (0): needs v_list, i_list
-        # PI (1): needs i_list, power_matrix
-        # PV (2): needs v_list, power_matrix
-        need_v = impedance_definition in (ImpedanceDefinition.VI, ImpedanceDefinition.PV)
-        need_i = impedance_definition in (ImpedanceDefinition.VI, ImpedanceDefinition.PI)
-        need_p = impedance_definition in (ImpedanceDefinition.PI, ImpedanceDefinition.PV)
+        # VI: needs v_list, i_list
+        # PI: needs i_list, power_matrix
+        # PV: needs v_list, power_matrix
+        need_v = impedance_definition in ("VI", "PV")
+        need_i = impedance_definition in ("VI", "PI")
+        need_p = impedance_definition in ("PI", "PV")
 
         # Assemble V and I arrays as numpy arrays: (num_freqs, num_terminals, num_modes)
         v_array = (
@@ -1723,7 +1720,7 @@ class ModeSolver(Tidy3dBaseModel):
             self.mode_spec.terminals_mapping, terminal_labels, voltage_transform=False
         )
 
-        # Call C++ binding to compute transforms and Z0
+        # Call tidy3d_extras to compute transforms and Z0
         voltage_transform_arr, current_transform_arr, z0_arr = tidy3d_extras[
             "mod"
         ].extension._compute_terminal_transforms(
@@ -1732,7 +1729,6 @@ class ModeSolver(Tidy3dBaseModel):
             power_matrix,
             Q_voltage,
             Q_current,
-            impedance_definition,
         )
 
         # Get output terminal labels (after differential pair transformation)

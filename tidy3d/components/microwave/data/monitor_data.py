@@ -487,6 +487,22 @@ class MicrowaveModeDataBase(MicrowaveBaseModel):
                 "current_coeffs": self.transmission_line_data.current_coeffs.isel(f=center_inds),
             }
             super_data = super_data.updated_copy(**update_dict, path="transmission_line_data")
+
+        # Add transmission line terminal data handling if present
+        if self.transmission_line_terminal_data is not None:
+            _, center_inds, _ = self._group_index_freq_slices()
+            update_dict = {
+                "Z0": self.transmission_line_terminal_data.Z0.isel(f=center_inds),
+                "voltage_transform": self.transmission_line_terminal_data.voltage_transform.isel(
+                    f=center_inds
+                ),
+                "current_transform": self.transmission_line_terminal_data.current_transform.isel(
+                    f=center_inds
+                ),
+            }
+            super_data = super_data.updated_copy(
+                **update_dict, path="transmission_line_terminal_data"
+            )
         return super_data
 
     def _apply_mode_reorder(self, sort_inds_2d: NDArray) -> Self:
