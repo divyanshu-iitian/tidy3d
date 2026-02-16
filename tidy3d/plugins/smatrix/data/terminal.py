@@ -341,18 +341,17 @@ class TerminalComponentModelerData(AbstractComponentModelerData, MicrowaveBaseMo
         return antenna_metrics_data
 
     @cached_property
-    def port_reference_impedances(self) -> PortDataArray:
-        """Calculates the reference impedance for each port across all frequencies.
+    def port_reference_impedances(self) -> TerminalPortDataArray:
+        """Calculates the reference impedance matrix for each port across all frequencies.
 
         This function determines the characteristic impedance for every port defined
-        in the modeler. It handles two types of ports differently: for a
-        :class:`.WavePort`, the impedance is frequency-dependent and computed from
-        modal properties, while for other types like :class:`.LumpedPort`, the
-        impedance is a user-defined constant value.
+        in the modeler. It returns a matrix with dimensions (f, port_out, port_in)
+        to support coupled impedances from :class:`.TerminalWavePort`. For
+        :class:`.WavePort` and :class:`.LumpedPort`, the impedance matrix is diagonal.
 
         Returns:
-            A data array containing the complex impedance for each port at each
-            frequency.
+            A :class:`.TerminalPortDataArray` containing the complex impedance matrix
+            with dimensions (f, port_out, port_in) for each frequency.
         """
         from tidy3d.plugins.smatrix.analysis.terminal import port_reference_impedances
 
@@ -361,7 +360,7 @@ class TerminalComponentModelerData(AbstractComponentModelerData, MicrowaveBaseMo
     def compute_wave_amplitudes_at_each_port(
         self,
         sim_data: SimulationData,
-        port_reference_impedances: Optional[PortDataArray] = None,
+        port_reference_impedances: Optional[TerminalPortDataArray] = None,
         s_param_def: SParamDef = "pseudo",
     ) -> tuple[PortDataArray, PortDataArray]:
         """Compute the incident and reflected amplitudes at each port.
@@ -371,8 +370,9 @@ class TerminalComponentModelerData(AbstractComponentModelerData, MicrowaveBaseMo
         ----------
         sim_data : :class:`.SimulationData`
             Results from the simulation.
-        port_reference_impedances : :class:`.PortDataArray`, optional
-            Reference impedance at each port. If not provided, it is computed from the cached
+        port_reference_impedances : :class:`.TerminalPortDataArray`, optional
+            Reference impedance matrix with dimensions (f, port_out, port_in).
+            If not provided, it is computed from the cached
             property :meth:`.port_reference_impedances`. Defaults to ``None``.
         s_param_def : SParamDef
             Wave definition: "pseudo", "power", or "symmetric_pseudo".
@@ -401,7 +401,7 @@ class TerminalComponentModelerData(AbstractComponentModelerData, MicrowaveBaseMo
     def compute_power_wave_amplitudes_at_each_port(
         self,
         sim_data: SimulationData,
-        port_reference_impedances: Optional[PortDataArray] = None,
+        port_reference_impedances: Optional[TerminalPortDataArray] = None,
     ) -> tuple[PortDataArray, PortDataArray]:
         """Compute the incident and reflected power wave amplitudes at each port.
         The computed amplitudes have not been normalized.
@@ -410,8 +410,9 @@ class TerminalComponentModelerData(AbstractComponentModelerData, MicrowaveBaseMo
         ----------
         sim_data : :class:`.SimulationData`
             Results from the simulation.
-        port_reference_impedances : :class:`.PortDataArray`, optional
-            Reference impedance at each port. If not provided, it is computed from the cached
+        port_reference_impedances : :class:`.TerminalPortDataArray`, optional
+            Reference impedance matrix with dimensions (f, port_out, port_in).
+            If not provided, it is computed from the cached
             property :meth:`.port_reference_impedances`. Defaults to ``None``.
 
         Returns
@@ -474,35 +475,6 @@ class TerminalComponentModelerData(AbstractComponentModelerData, MicrowaveBaseMo
             assume_ideal_excitation=assume_ideal_excitation, s_param_def=s_param_def
         )
         return s_to_z(s_matrix=s_matrix.data, reference=reference, s_param_def=s_param_def)
-
-    def renormalize_smatrix(
-        self,
-        smatrix: MicrowaveSMatrixData,
-        new_reference: Union[complex, PortDataArray],
-    ) -> MicrowaveSMatrixData:
-        """Renormalize S-matrix to a new reference impedance.
-
-        This method allows converting an S-matrix computed with one set of reference
-        impedances to an equivalent S-matrix with a different set of reference impedances.
-        This is useful for comparing simulation results with measurements that use a
-        standard reference impedance (e.g., 50 ohms).
-
-        Parameters
-        ----------
-        smatrix : :class:`.MicrowaveSMatrixData`
-            S-matrix data with original reference impedances stored in
-            ``smatrix.port_reference_impedances``.
-        new_reference : Union[complex, :class:`.PortDataArray`]
-            New reference impedance(s). Can be a single complex value
-            (applied uniformly to all ports) or a :class:`.PortDataArray`
-            with per-port, frequency-dependent values.
-
-        Returns
-        -------
-        :class:`.MicrowaveSMatrixData`
-            S-matrix renormalized to the new reference impedance.
-        """
-        raise NotImplementedError("Renormalization algorithm to be implemented")
 
     @cached_property
     def port_voltage_current_matrices(self) -> tuple[TerminalPortDataArray, TerminalPortDataArray]:
