@@ -426,28 +426,17 @@ class TerminalComponentModelerData(AbstractComponentModelerData, MicrowaveBaseMo
 
     def s_to_z(
         self,
-        reference: Union[complex, PortDataArray],
         assume_ideal_excitation: Optional[bool] = None,
         s_param_def: SParamDef = "pseudo",
     ) -> TerminalPortDataArray:
-        """Converts the S-matrix to the Z-matrix using a specified reference impedance.
+        """Converts the S-matrix to the Z-matrix using the port reference impedances.
 
         This method first computes the S-matrix of the device and then transforms it into the
-        corresponding impedance matrix (Z-matrix). The conversion can be performed using either a
-        single, uniform reference impedance for all ports or a more general set of per-port,
-        frequency-dependent reference impedances.
-
-        This method :meth:`.TerminalComponentModelerData.s_to_z` is called on a
-        :class:`.TerminalComponentModelerData` object, which contains the S-matrix and other
-        simulation data internally.
+        corresponding impedance matrix (Z-matrix), using the reference impedances from
+        :meth:`port_reference_impedances`.
 
         Parameters
         ----------
-        reference : Union[complex, :class:`.PortDataArray`]
-            The reference impedance(s) to use for the conversion. If a single complex value is
-            provided, it is assumed to be the reference impedance for all ports. If a
-            :class:`.PortDataArray` is given, it should contain the specific reference
-            impedance for each port.
         assume_ideal_excitation: If ``True``, assumes that exciting one port
             does not produce incident waves at other ports. This simplifies the
             S-matrix calculation and is required if not all ports are excited. If not
@@ -464,7 +453,7 @@ class TerminalComponentModelerData(AbstractComponentModelerData, MicrowaveBaseMo
 
         Examples
         --------
-        >>> z_matrix = component_modeler_data.s_to_z(reference=50) # doctest: +SKIP
+        >>> z_matrix = component_modeler_data.s_to_z() # doctest: +SKIP
         >>> z_11 = z_matrix.sel(port_out="port_1@0", port_in="port_1@0") # doctest: +SKIP
 
         See Also
@@ -474,7 +463,11 @@ class TerminalComponentModelerData(AbstractComponentModelerData, MicrowaveBaseMo
         s_matrix = self.smatrix(
             assume_ideal_excitation=assume_ideal_excitation, s_param_def=s_param_def
         )
-        return s_to_z(s_matrix=s_matrix.data, reference=reference, s_param_def=s_param_def)
+        return s_to_z(
+            s_matrix=s_matrix.data,
+            reference=self.port_reference_impedances,
+            s_param_def=s_param_def,
+        )
 
     @cached_property
     def port_voltage_current_matrices(self) -> tuple[TerminalPortDataArray, TerminalPortDataArray]:

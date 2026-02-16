@@ -14,7 +14,7 @@ from scipy import linalg
 
 from tidy3d.constants import dp_eps
 from tidy3d.exceptions import Tidy3dError
-from tidy3d.plugins.smatrix.data.data_array import PortDataArray, TerminalPortDataArray
+from tidy3d.plugins.smatrix.data.data_array import TerminalPortDataArray
 
 if TYPE_CHECKING:
     from typing import Union
@@ -133,10 +133,12 @@ def _is_diagonal_matrix(Z_numpy: np.ndarray, atol: float = dp_eps) -> bool:
     return np.allclose(off_diag, 0, atol=atol)
 
 
-def compute_F(Z_numpy: np.ndarray, s_param_def: SParamDef = "pseudo") -> np.ndarray:
-    r"""Helper to convert port impedance matrix to F, which is used for
-    computing scattering parameters and represents the scaling factor
-    applied to forward and backward waves.
+def compute_F(
+    Z_numpy: np.ndarray, s_param_def: SParamDef = "pseudo", compute_Finv: bool = False
+) -> np.ndarray | tuple[np.ndarray, np.ndarray]:
+    r"""Helper to convert port impedance matrix to F (and optionally its inverse),
+    which are used for computing scattering parameters. F represents the scaling
+    factor applied to forward and backward waves.
 
     The matrix F is used when converting between S and Z parameters for circuits
     with differing port impedances. This function automatically detects whether
@@ -153,11 +155,14 @@ def compute_F(Z_numpy: np.ndarray, s_param_def: SParamDef = "pseudo") -> np.ndar
     s_param_def : SParamDef, optional
         Wave definition: "pseudo", "power", or "symmetric_pseudo". Default is "pseudo".
         See :class:`.TerminalComponentModeler` for details.
+    compute_Finv : bool, optional
+        If True, also compute and return F^{-1}. Default is False.
 
     Returns
     -------
-    np.ndarray
-        NumPy array containing the computed F values with shape (f, port_out, port_in).
+    np.ndarray or tuple[np.ndarray, np.ndarray]
+        F array with shape (f, port_out, port_in), or (F, Finv) tuple if
+        ``compute_Finv`` is True.
 
     Notes
     -----
@@ -172,13 +177,14 @@ def compute_F(Z_numpy: np.ndarray, s_param_def: SParamDef = "pseudo") -> np.ndar
     """
     # Automatically detect if Z is diagonal and use appropriate method
     if _is_diagonal_matrix(Z_numpy):
-        return _compute_F_diagonal(Z_numpy, s_param_def)
-    else:
-        return _compute_F_full(Z_numpy, s_param_def)
+        return _compute_F_diagonal(Z_numpy, s_param_def, compute_Finv)
+    return _compute_F_full(Z_numpy, s_param_def, compute_Finv)
 
 
-def _compute_F_diagonal(Z_numpy: np.ndarray, s_param_def: SParamDef) -> np.ndarray:
-    """Compute F matrix assuming Z is diagonal (fast element-wise operations).
+def _compute_F_diagonal(
+    Z_numpy: np.ndarray, s_param_def: SParamDef, compute_Finv: bool = False
+) -> np.ndarray | tuple[np.ndarray, np.ndarray]:
+    """Compute F matrix (and optionally Finv) assuming Z is diagonal.
 
     Parameters
     ----------
@@ -186,11 +192,13 @@ def _compute_F_diagonal(Z_numpy: np.ndarray, s_param_def: SParamDef) -> np.ndarr
         Impedance matrix with shape (f, port_out, port_in). Only diagonal elements are used.
     s_param_def : SParamDef
         Wave definition.
+    compute_Finv : bool, optional
+        If True, also compute and return Finv. Default is False.
 
     Returns
     -------
-    np.ndarray
-        F matrix with shape (f, port_out, port_in).
+    np.ndarray or tuple[np.ndarray, np.ndarray]
+        F matrix, or (F, Finv) tuple if ``compute_Finv`` is True.
     """
     num_freqs, num_ports, _ = Z_numpy.shape
     # Extract diagonal elements: shape (f, port)
@@ -198,28 +206,38 @@ def _compute_F_diagonal(Z_numpy: np.ndarray, s_param_def: SParamDef) -> np.ndarr
     Z_diag = Z_numpy[:, idx, idx]
 
     if s_param_def == "power":
-        # F_diag = 0.5 / sqrt(Re(Z))
-        F_diag = 1.0 / (2.0 * np.sqrt(np.real(Z_diag)))
+        sqrt_Re_Z = np.sqrt(np.real(Z_diag))
+        F_diag = 0.5 / sqrt_Re_Z
+        Finv_diag = 2.0 * sqrt_Re_Z if compute_Finv else None
     elif s_param_def == "pseudo":
-        # F_diag = 0.5 * sqrt(Re(1/Z)) = 0.5 * sqrt(Re(Z)/|Z|^2)
-        F_diag = np.sqrt(np.real(Z_diag)) / (2.0 * np.abs(Z_diag))
+        sqrt_Re_Z = np.sqrt(np.real(Z_diag))
+        abs_Z = np.abs(Z_diag)
+        F_diag = sqrt_Re_Z / (2.0 * abs_Z)
+        Finv_diag = 2.0 * abs_Z / sqrt_Re_Z if compute_Finv else None
     elif s_param_def == "symmetric_pseudo":
-        # F_diag = 0.5 / sqrt(Z)
-        F_diag = 1.0 / (2.0 * np.sqrt(Z_diag))
+        sqrt_Z = np.sqrt(Z_diag)
+        F_diag = 0.5 / sqrt_Z
+        Finv_diag = 2.0 * sqrt_Z if compute_Finv else None
     else:
         raise ValueError(
             f"Unsupported S-parameter definition '{s_param_def}'. "
             "Supported values are 'pseudo', 'symmetric_pseudo', and 'power'."
         )
 
-    # Convert back to diagonal matrix: shape (f, port, port)
+    # Convert back to diagonal matrices: shape (f, port, port)
     F = np.zeros((num_freqs, num_ports, num_ports), dtype=F_diag.dtype)
     F[:, idx, idx] = F_diag
-    return F
+    if not compute_Finv:
+        return F
+    Finv = np.zeros((num_freqs, num_ports, num_ports), dtype=Finv_diag.dtype)
+    Finv[:, idx, idx] = Finv_diag
+    return F, Finv
 
 
-def _compute_F_full(Z_numpy: np.ndarray, s_param_def: SParamDef) -> np.ndarray:
-    """Compute F matrix for full (non-diagonal) Z using matrix operations.
+def _compute_F_full(
+    Z_numpy: np.ndarray, s_param_def: SParamDef, compute_Finv: bool = False
+) -> np.ndarray | tuple[np.ndarray, np.ndarray]:
+    """Compute F matrix (and optionally Finv) for full (non-diagonal) Z.
 
     Parameters
     ----------
@@ -227,35 +245,42 @@ def _compute_F_full(Z_numpy: np.ndarray, s_param_def: SParamDef) -> np.ndarray:
         Full impedance matrix with shape (f, port_out, port_in).
     s_param_def : SParamDef
         Wave definition.
+    compute_Finv : bool, optional
+        If True, also compute and return Finv. Default is False.
 
     Returns
     -------
-    np.ndarray
-        F matrix with shape (f, port_out, port_in).
+    np.ndarray or tuple[np.ndarray, np.ndarray]
+        F matrix, or (F, Finv) tuple if ``compute_Finv`` is True.
     """
     num_freqs = Z_numpy.shape[0]
 
     if s_param_def == "power":
-        # F = 0.5 * (Real[Z])^(-1/2)
+        # F = 0.5 * Re(Z)^{-1/2}, Finv = 2 * Re(Z)^{1/2}
         Z_real = np.real(Z_numpy)
-        # Vectorize matrix inverse square root over the frequency dimension
-        F = np.array([0.5 * linalg.inv(linalg.sqrtm(Z_real[f_idx])) for f_idx in range(num_freqs)])
-        return F
+        sqrt_Re_Z = np.array([linalg.sqrtm(Z_real[f_idx]) for f_idx in range(num_freqs)])
+        F = np.array([0.5 * linalg.inv(sqrt_Re_Z[f_idx]) for f_idx in range(num_freqs)])
+        if not compute_Finv:
+            return F
+        return F, 2.0 * sqrt_Re_Z
     elif s_param_def == "pseudo":
-        # F = 0.5 * (Real(Z^-1))^(1/2)
-        # First compute Z^-1, then take real part, then matrix square root
-        F = np.array(
-            [
-                0.5 * linalg.sqrtm(np.real(np.linalg.inv(Z_numpy[f_idx])))
-                for f_idx in range(num_freqs)
-            ]
+        # F = 0.5 * Re(Z^{-1})^{1/2}, Finv = 2 * Re(Z^{-1})^{-1/2}
+        sqrt_Re_Zinv = np.array(
+            [linalg.sqrtm(np.real(np.linalg.inv(Z_numpy[f_idx]))) for f_idx in range(num_freqs)]
         )
-        return F
+        F = 0.5 * sqrt_Re_Zinv
+        if not compute_Finv:
+            return F
+        # Finv still requires matrix inversion
+        Finv = np.array([2.0 * linalg.inv(sqrt_Re_Zinv[f_idx]) for f_idx in range(num_freqs)])
+        return F, Finv
     elif s_param_def == "symmetric_pseudo":
-        # F = 0.5 * Z^(-1/2)
-        # Matrix inverse square root of complex Z
-        F = np.array([0.5 * linalg.inv(linalg.sqrtm(Z_numpy[f_idx])) for f_idx in range(num_freqs)])
-        return F
+        # F = 0.5 * Z^{-1/2}, Finv = 2 * Z^{1/2}
+        sqrt_Z = np.array([linalg.sqrtm(Z_numpy[f_idx]) for f_idx in range(num_freqs)])
+        F = np.array([0.5 * linalg.inv(sqrt_Z[f_idx]) for f_idx in range(num_freqs)])
+        if not compute_Finv:
+            return F
+        return F, 2.0 * sqrt_Z
     else:
         raise ValueError(
             f"Unsupported S-parameter definition '{s_param_def}'. "
@@ -343,20 +368,21 @@ def compute_power_delivered_by_port(
 
 def s_to_z(
     s_matrix: TerminalPortDataArray,
-    reference: Union[complex, PortDataArray],
+    reference: Union[complex, TerminalPortDataArray],
     s_param_def: SParamDef = "pseudo",
 ) -> DataArray:
     """Get the impedance matrix given the scattering matrix and a reference impedance.
 
     This function converts an S-matrix to a Z-matrix. It handles both a single
-    uniform reference impedance and generalized per-port reference impedances.
+    uniform reference impedance and a generalized per-frequency reference impedance matrix.
 
     Parameters
     ----------
     s_matrix : :class:`.TerminalPortDataArray`
         Scattering matrix computed using either the pseudo or power wave formulation.
-    reference : Union[complex, :class:`.PortDataArray`]
-        The reference impedance used at each port.
+    reference : Union[complex, :class:`.TerminalPortDataArray`]
+        The reference impedance. Either a scalar (uniform across all ports) or a
+        full impedance matrix per frequency.
     s_param_def : SParamDef, optional
         Wave definition: "pseudo", "power", or "symmetric_pseudo". Default is "pseudo".
         See :class:`.TerminalComponentModeler` for details.
@@ -380,29 +406,16 @@ def s_to_z(
     z_matrix = s_matrix.transpose(*TerminalPortDataArray._dims).copy(deep=True)
     s_vals = z_matrix.values
     eye = np.eye(len(s_matrix.port_out.values), len(s_matrix.port_in.values))[np.newaxis, :, :]
-    # Ensure that Zport, F, and Finv act as diagonal matrices when multiplying by left or right
-    shape_left = (len(s_matrix.f), len(s_matrix.port_out), 1)
-    shape_right = (len(s_matrix.f), 1, len(s_matrix.port_in))
-    # Setup the port reference impedance array and compute F via compute_F
-    num_ports = len(s_matrix.port_out)
-    num_freqs = len(s_matrix.f)
-    if isinstance(reference, PortDataArray):
-        Zport = reference.values.reshape(shape_right)
-        # Build diagonal Z matrix of shape (f, port, port) for compute_F
-        Z_diag = np.zeros((num_freqs, num_ports, num_ports), dtype=reference.values.dtype)
-        idx = np.arange(num_ports)
-        Z_diag[:, idx, idx] = reference.values  # reference.values shape: (f, port)
+
+    if isinstance(reference, TerminalPortDataArray):
+        Zport = reference.transpose(*TerminalPortDataArray._dims).values
+        F, Finv = compute_F(Zport, s_param_def, compute_Finv=True)
+        FinvSF = np.matmul(np.matmul(Finv, s_vals), F)
     else:
         Zport = reference
-        # Scalar: build diagonal Z matrix with uniform impedance
-        Z_diag = np.zeros((num_freqs, num_ports, num_ports), dtype=complex)
-        idx = np.arange(num_ports)
-        Z_diag[:, idx, idx] = reference
-    F_matrix = compute_F(Z_diag, s_param_def)  # shape (f, port, port)
-    # Extract diagonal for broadcasting: F along port_in, Finv along port_out
-    F_diag = F_matrix[:, idx, idx]  # shape (f, port)
-    F = F_diag.reshape(shape_right)
-    Finv = (1.0 / F_diag).reshape(shape_left)
+        # F^{-1} S F = S when F is the same scalar for all ports
+        FinvSF = s_vals
+
     # Use conjugate when S matrix is power-wave based
     if s_param_def == "power":
         Zport_mod = np.conj(Zport)
@@ -411,8 +424,10 @@ def s_to_z(
 
     # From equation 74 from [1] for pseudo waves
     # From Equation 4.68 - Pozar - Microwave Engineering 4ed for power waves
-    FinvSF = Finv * s_vals * F
-    RHS = eye * Zport_mod + FinvSF * Zport
+    if isinstance(reference, TerminalPortDataArray):
+        RHS = Zport_mod + np.matmul(FinvSF, Zport)
+    else:
+        RHS = eye * Zport_mod + FinvSF * Zport
     LHS = eye - FinvSF
     z_vals = np.linalg.solve(LHS, RHS)
 

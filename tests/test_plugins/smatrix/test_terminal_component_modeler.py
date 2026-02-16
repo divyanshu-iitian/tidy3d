@@ -561,7 +561,22 @@ def test_data_s_to_z(monkeypatch):
     )
 
     z0 = 50.0
-    z_matrix = modeler_data.s_to_z(reference=z0)
+    # Build a diagonal reference impedance matrix (z0 * I) per frequency
+    z_ref_values = np.array(
+        [z0 * np.eye(len(port_names)) for _ in freqs],
+        dtype=complex,
+    )
+    z_ref = TerminalPortDataArray(
+        data=z_ref_values,
+        coords={"f": freqs, "port_out": port_names, "port_in": port_names},
+    )
+    monkeypatch.setattr(
+        TerminalComponentModelerData,
+        "port_reference_impedances",
+        property(lambda self: z_ref),
+    )
+
+    z_matrix = modeler_data.s_to_z()
 
     delta_s = (1 - s11) * (1 - s22) - s12 * s21
     z11 = z0 * ((1 + s11) * (1 - s22) + s12 * s21) / delta_s
