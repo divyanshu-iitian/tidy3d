@@ -11122,7 +11122,7 @@
             }
           ]
         },
-        "terminal_index": {
+        "terminal_label": {
           "type": "string"
         },
         "type": {
@@ -11136,7 +11136,7 @@
         "mode_spec",
         "size",
         "source_time",
-        "terminal_index"
+        "terminal_label"
       ],
       "type": "object"
     },

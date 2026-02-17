@@ -59,7 +59,8 @@ def run_component_modeler(
     monkeypatch.setattr(
         td.plugins.smatrix.utils,
         "compute_F",
-        lambda Z_numpy, s_param_def: 1.0 / (2.0 * np.sqrt(np.abs(Z_numpy) + 1e-4)),
+        lambda Z_numpy, s_param_def, compute_Finv=False: 1.0
+        / (2.0 * np.sqrt(np.abs(Z_numpy) + 1e-4)),
     )
     monkeypatch.setattr(
         td.plugins.smatrix.analysis.terminal,
@@ -457,14 +458,16 @@ def test_s_to_z_component_modeler():
     assert np.isclose(z_matrix_at_f[1, 0], Z21)
     assert np.isclose(z_matrix_at_f[1, 1], Z22)
 
-    # test version with different port reference impedances
-    values = np.full((len(freqs), len(port_names)), Z0)
-    coords = {
-        "f": np.array(freqs),
-        "port": port_names,
-    }
-    z_port_matrix = PortDataArray(data=values, coords=coords)
-    z_matrix = s_to_z(s_matrix, reference=z_port_matrix)
+    # test version with per-port reference impedances (diagonal matrix)
+    z_ref_values = np.array(
+        [Z0 * np.eye(len(port_names)) for _ in freqs],
+        dtype=complex,
+    )
+    z_ref = TerminalPortDataArray(
+        data=z_ref_values,
+        coords={"f": np.array(freqs), "port_out": port_names, "port_in": port_names},
+    )
+    z_matrix = s_to_z(s_matrix, reference=z_ref)
     z_matrix_at_f = z_matrix.sel(f=1e8)
     assert np.isclose(z_matrix_at_f[0, 0], Z11)
     assert np.isclose(z_matrix_at_f[0, 1], Z12)
@@ -510,7 +513,14 @@ def test_complex_reference_s_to_z_component_modeler():
     assert np.all(np.isclose(z_tidy3d.values, Z))
 
     # Test complex reference impedance calculations
-    z0_tidy3d = PortDataArray(data=z0, coords={"f": freqs, "port": ports})
+    # Convert per-port z0 (shape f, port) to diagonal TerminalPortDataArray (shape f, port, port)
+    num_freqs, num_ports = z0.shape
+    z0_diag = np.zeros((num_freqs, num_ports, num_ports), dtype=complex)
+    idx = np.arange(num_ports)
+    z0_diag[:, idx, idx] = z0
+    z0_tidy3d = TerminalPortDataArray(
+        data=z0_diag, coords={"f": freqs, "port_out": ports, "port_in": ports}
+    )
     smatrix.values = skrf_S_power.s
     z_tidy3d = s_to_z(smatrix, reference=z0_tidy3d, s_param_def="power")
     assert np.all(np.isclose(z_tidy3d.values, Z))
