@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Added `TerminalComponentModelerData.renormalize()` method for renormalizing S-matrices to different reference impedances without re-running simulations. Accepts a scalar (uniform), `PortDataArray` (per-port), or `TerminalPortDataArray` (full matrix).
 - Added `GeometryArray` class for efficiently representing multiple copies of a base geometry at specified offsets with transformation matrices. Includes a convenience method `geometry.array(offsets=..., transforms=...)` on all geometry objects.
 - Added `TerminalWavePort` for terminal-driven modal excitation in transmission line simulations.
 - Added `ModeSortSpec.keep_modes` which can be set to `"all"` to keep all modes in the mode solver (the default), `"filtered"` to keep only modes passing the filter defined by the `ModeSortSpec`, or an integer `N` to keep only the top `N` modes after filtering and sorting.

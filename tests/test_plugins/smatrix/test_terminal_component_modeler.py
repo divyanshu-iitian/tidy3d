@@ -2546,3 +2546,224 @@ def test_structure_priority_mode_override():
 
     # Check that base_sim uses the overridden priority mode
     assert modeler.base_sim.structure_priority_mode == "equal"
+
+
+# ---------------------------------------------------------------------------
+# Renormalization tests
+# ---------------------------------------------------------------------------
+
+
+def _make_renormalize_fixture(monkeypatch):
+    """Set up a 2-port modeler with monkeypatched V/I from an analytical transmission line.
+
+    Monkeypatches ``port_voltage_current_matrices`` and ``port_reference_impedances``
+    directly on the class so that the fixture survives ``updated_copy`` (which deep-copies
+    data and invalidates object-id-based mocks).
+
+    Returns ``(modeler_data, Zref, Z0, gamma, length, freqs, port_names)`` so that
+    callers can compute the expected S-matrix for any reference impedance.
+    """
+    modeler = make_component_modeler(planar_pec=False)
+    freqs = np.array([1e9, 5e9, 10e9])
+    modeler = modeler.updated_copy(freqs=freqs)
+
+    # Lossy microstrip parameters (engineering convention exp(jwt))
+    length = 0.02
+    gamma = np.array(
+        [
+            35.845260386378 + 52.964956959149j,
+            48.283102945750 + 208.91753284900j,
+            50.594134809653 + 397.12168963974j,
+        ]
+    )
+    Z0 = np.array(
+        [
+            12.843105732941 + 15.394208173652j,
+            28.567192048123 + 9.1023847562915j,
+            31.209457618234 + 3.8475102934671j,
+        ]
+    )
+    Z01 = np.array(
+        [
+            18.725191534567 + 12.672421364213j,
+            34.038884625562 + 7.8654410284980j,
+            35.725175635077 + 4.5490999181327j,
+        ]
+    )
+    Z02 = np.array(
+        [
+            24.156839210485 + 10.234195827361j,
+            41.892301567293 + 6.7812039451120j,
+            29.451276384019 + 5.1298475620183j,
+        ]
+    )
+    Zref = np.column_stack((Z01, Z02))
+    S_pseudo = calc_transmission_line_S_matrix_pseudo(Z0, Zref[:, 0], Zref[:, 1], gamma, length)
+    Zref3 = Zref[:, :, np.newaxis]
+
+    A = np.tile(np.eye(2), (len(freqs), 1, 1))
+    B = S_pseudo @ A
+    Vscale = np.abs(Zref3) / np.sqrt(np.real(Zref3))
+    Iscale = Vscale / Zref3
+    voltages = Vscale * (A + B)  # (f, port_out, port_in)
+    currents = Iscale * (A - B)  # (f, port_out, port_in)
+
+    port_names = [port.name for port in modeler.ports]
+
+    # Build actual SimulationDataMap (contents don't matter — V/I are mocked)
+    sim_data_list = []
+    port_name_list = []
+    for port_in in modeler.ports:
+        task_name = modeler.get_task_name(port_in)
+        sim_data_list.append(run_emulated(simulation=modeler.simulation))
+        port_name_list.append(task_name)
+
+    index_data = SimulationDataMap(keys=tuple(port_name_list), values=tuple(sim_data_list))
+    modeler_data = TerminalComponentModelerData(modeler=modeler, data=index_data)
+
+    # Pre-build the V/I matrices as TerminalPortDataArray
+    vi_coords = {"f": np.array(freqs), "port_out": port_names, "port_in": port_names}
+    voltage_matrix = TerminalPortDataArray(voltages, coords=vi_coords)
+    current_matrix = TerminalPortDataArray(currents, coords=vi_coords)
+
+    # Build the native Zref as TerminalPortDataArray
+    num_ports = len(port_names)
+    Zref_3d = Zref[:, :, None] * np.eye(num_ports)
+    z_ref_native = TerminalPortDataArray(
+        Zref_3d, coords={"f": np.array(freqs), "port_out": port_names, "port_in": port_names}
+    )
+
+    # Monkeypatch port_voltage_current_matrices as a regular property on the class.
+    # This survives updated_copy because the property is on the class, not the instance.
+    monkeypatch.setattr(
+        TerminalComponentModelerData,
+        "port_voltage_current_matrices",
+        property(lambda self: (voltage_matrix, current_matrix)),
+    )
+
+    # Monkeypatch the module-level port_reference_impedances function used when
+    # renormalized_reference_impedance is None or "Z0".
+    monkeypatch.setattr(
+        tidy3d.plugins.smatrix.analysis.terminal,
+        "port_reference_impedances",
+        lambda modeler_data_arg: z_ref_native,
+    )
+
+    return modeler_data, Zref, Z0, gamma, length, freqs, port_names
+
+
+def test_renormalize_identity(monkeypatch):
+    """Renormalizing to the same reference impedance gives the same S-matrix."""
+    modeler_data, Zref, *_ = _make_renormalize_fixture(monkeypatch)
+    freqs, port_names = _[3], _[4]
+
+    s_orig = modeler_data.smatrix().data.values
+    z_ref_orig = modeler_data.port_reference_impedances
+
+    s_renorm = modeler_data.renormalize(z_ref_orig).smatrix().data.values
+    assert np.allclose(s_orig, s_renorm, rtol=1e-12, atol=1e-14), (
+        f"Identity renormalization changed S-matrix.\n"
+        f"Max diff: {np.max(np.abs(s_orig - s_renorm)):.2e}"
+    )
+
+
+def test_renormalize_z_matrix_invariance(monkeypatch):
+    """Z-matrix should be the same regardless of reference impedance renormalization."""
+    modeler_data, Zref, Z0, gamma, length, freqs, port_names = _make_renormalize_fixture(
+        monkeypatch
+    )
+
+    z_orig = modeler_data.s_to_z().values
+    z_renorm = modeler_data.renormalize(50).s_to_z().values
+
+    assert np.allclose(z_orig, z_renorm, rtol=1e-10, atol=1e-12), (
+        f"Z-matrix changed after renormalization.\n"
+        f"Max diff: {np.max(np.abs(z_orig - z_renorm)):.2e}"
+    )
+
+
+def test_renormalize_scalar(monkeypatch):
+    """Renormalize with a scalar impedance produces different S-matrix."""
+    modeler_data, *_ = _make_renormalize_fixture(monkeypatch)
+
+    s_orig = modeler_data.smatrix().data.values
+    s_50 = modeler_data.renormalize(50).smatrix().data.values
+
+    # S-matrix should change since original Zref is not 50
+    assert not np.allclose(s_orig, s_50, atol=1e-6), "Renormalization to 50 did not change S-matrix"
+
+    # Verify it computed the expected S for Z_ref=50
+    Zref, Z0, gamma, length, freqs, port_names = _[0], _[1], _[2], _[3], _[4], _[5]
+    S_expected = calc_transmission_line_S_matrix_pseudo(Z0, 50, 50, gamma, length)
+    assert np.allclose(s_50, S_expected, rtol=1e-10, atol=1e-12), (
+        f"Renormalized S-matrix does not match analytical expectation.\n"
+        f"Max diff: {np.max(np.abs(s_50 - S_expected)):.2e}"
+    )
+
+
+def test_renormalize_port_data_array(monkeypatch):
+    """Renormalize with a per-port PortDataArray impedance."""
+    modeler_data, Zref, Z0, gamma, length, freqs, port_names = _make_renormalize_fixture(
+        monkeypatch
+    )
+
+    # Use 50 ohm for port 1, 75 ohm for port 2
+    per_port_z = PortDataArray(
+        np.array([[50, 75]] * len(freqs), dtype=complex),
+        coords={"f": freqs, "port": port_names},
+    )
+    s_renorm = modeler_data.renormalize(per_port_z).smatrix().data.values
+
+    S_expected = calc_transmission_line_S_matrix_pseudo(Z0, 50, 75, gamma, length)
+    assert np.allclose(s_renorm, S_expected, rtol=1e-10, atol=1e-12), (
+        f"Per-port renormalized S-matrix does not match analytical expectation.\n"
+        f"Max diff: {np.max(np.abs(s_renorm - S_expected)):.2e}"
+    )
+
+
+def test_renormalize_terminal_port_data_array(monkeypatch):
+    """Renormalize with a full TerminalPortDataArray impedance matrix."""
+    modeler_data, Zref, Z0, gamma, length, freqs, port_names = _make_renormalize_fixture(
+        monkeypatch
+    )
+
+    # Build a diagonal TerminalPortDataArray with 50 ohm
+    num_ports = len(port_names)
+    z_values = np.zeros((len(freqs), num_ports, num_ports), dtype=complex)
+    for i in range(num_ports):
+        z_values[:, i, i] = 50
+    z_ref_full = TerminalPortDataArray(
+        z_values, coords={"f": freqs, "port_out": port_names, "port_in": port_names}
+    )
+
+    s_renorm = modeler_data.renormalize(z_ref_full).smatrix().data.values
+    S_expected = calc_transmission_line_S_matrix_pseudo(Z0, 50, 50, gamma, length)
+    assert np.allclose(s_renorm, S_expected, rtol=1e-10, atol=1e-12)
+
+
+def test_renormalize_chaining_s_to_z(monkeypatch):
+    """renormalize(50).s_to_z() works and equals original s_to_z()."""
+    modeler_data, *_ = _make_renormalize_fixture(monkeypatch)
+
+    z_orig = modeler_data.s_to_z().values
+    z_50 = modeler_data.renormalize(50).s_to_z().values
+
+    assert np.allclose(z_orig, z_50, rtol=1e-10, atol=1e-12)
+
+
+def test_renormalize_invalid_type(monkeypatch):
+    """Passing an unsupported type raises ValidationError from Pydantic."""
+    modeler_data, *_ = _make_renormalize_fixture(monkeypatch)
+
+    with pytest.raises(ValidationError):
+        modeler_data.renormalize("invalid_string")
+
+
+def test_renormalize_none_is_default(monkeypatch):
+    """When renormalized_reference_impedance is None (default), behavior is unchanged."""
+    modeler_data, *_ = _make_renormalize_fixture(monkeypatch)
+
+    assert modeler_data.renormalized_reference_impedance is None
+    # Should be able to call smatrix normally
+    s = modeler_data.smatrix()
+    assert s.data.values.shape[1] == 2

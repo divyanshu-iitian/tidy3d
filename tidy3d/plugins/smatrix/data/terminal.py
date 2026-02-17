@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Optional
+from typing import TYPE_CHECKING, Optional, Union
 
 import numpy as np
 from pydantic import Field
@@ -13,7 +13,7 @@ from tidy3d.components.microwave.base import MicrowaveBaseModel
 from tidy3d.constants import C_0
 from tidy3d.plugins.smatrix.component_modelers.terminal import TerminalComponentModeler
 from tidy3d.plugins.smatrix.data.base import AbstractComponentModelerData
-from tidy3d.plugins.smatrix.data.data_array import TerminalPortDataArray
+from tidy3d.plugins.smatrix.data.data_array import PortDataArray, TerminalPortDataArray
 from tidy3d.plugins.smatrix.ports.types import LumpedPortType
 from tidy3d.plugins.smatrix.types import SParamDef
 from tidy3d.plugins.smatrix.utils import (
@@ -27,13 +27,17 @@ from tidy3d.plugins.smatrix.utils import (
 )
 
 if TYPE_CHECKING:
-    from typing import Union
-
     from tidy3d.components.data.monitor_data import MonitorData
     from tidy3d.components.data.sim_data import SimulationData
     from tidy3d.components.microwave.data.monitor_data import AntennaMetricsData
-    from tidy3d.plugins.smatrix.data.data_array import PortDataArray, PortNameDataArray
+    from tidy3d.plugins.smatrix.data.data_array import PortNameDataArray
     from tidy3d.plugins.smatrix.types import NetworkIndex
+
+# Accepted types for the renormalized_reference_impedance field.
+# - complex: uniform impedance applied to all ports (diagonal matrix)
+# - PortDataArray: per-port impedance with dims (f, port) → diagonal matrix
+# - TerminalPortDataArray: full impedance matrix with dims (f, port_out, port_in)
+RenormalizedReferenceImpedance = Union[complex, TerminalPortDataArray, PortDataArray]
 
 
 class MicrowaveSMatrixData(MicrowaveBaseModel):
@@ -108,6 +112,92 @@ class TerminalComponentModelerData(AbstractComponentModelerData, MicrowaveBaseMo
         description="The original :class:`.TerminalComponentModeler` object that defines the simulation setup "
         "and from which this data was generated.",
     )
+
+    renormalized_reference_impedance: Optional[RenormalizedReferenceImpedance] = Field(
+        None,
+        title="Renormalized Reference Impedance",
+        description="When set, overrides port_reference_impedances for all S-matrix computations. "
+        "Accepts: complex (uniform), PortDataArray (per-port diagonal), "
+        "or TerminalPortDataArray (full matrix).",
+    )
+
+    def renormalize(
+        self, reference_impedance: RenormalizedReferenceImpedance
+    ) -> TerminalComponentModelerData:
+        """Return a new instance whose S-matrix is renormalized to a different reference impedance.
+
+        The returned object recomputes wave amplitudes from the cached voltage/current
+        data using the new reference impedance, so all downstream methods
+        (:meth:`smatrix`, :meth:`s_to_z`, :meth:`compute_port_wave_amplitude_matrices`, etc.)
+        automatically reflect the new impedance.
+
+        Parameters
+        ----------
+        reference_impedance : RenormalizedReferenceImpedance
+            The new reference impedance. Accepts:
+
+            - ``complex`` — uniform impedance applied to all ports (e.g. ``50``)
+            - :class:`.PortDataArray` — per-port impedance with dims ``(f, port)``
+            - :class:`.TerminalPortDataArray` — full impedance matrix ``(f, port_out, port_in)``
+
+        Returns
+        -------
+        :class:`.TerminalComponentModelerData`
+            A copy of this object with the new reference impedance applied.
+
+        Examples
+        --------
+        >>> s_50 = modeler_data.renormalize(50).smatrix()  # doctest: +SKIP
+        """
+        return self.updated_copy(renormalized_reference_impedance=reference_impedance)
+
+    def _build_reference_impedance_matrix(
+        self, value: RenormalizedReferenceImpedance
+    ) -> TerminalPortDataArray:
+        """Convert any accepted impedance input to a full ``TerminalPortDataArray``.
+
+        Parameters
+        ----------
+        value : RenormalizedReferenceImpedance
+            The reference impedance value to convert.
+
+        Returns
+        -------
+        :class:`.TerminalPortDataArray`
+            Impedance matrix with dimensions ``(f, port_out, port_in)``.
+        """
+        network_indices = list(self.modeler.matrix_indices_monitor)
+        num_ports = len(network_indices)
+        freqs = np.array(self.modeler.freqs)
+        num_freqs = len(freqs)
+
+        coords = {
+            "f": freqs,
+            "port_out": network_indices,
+            "port_in": network_indices,
+        }
+
+        if isinstance(value, TerminalPortDataArray):
+            return value
+
+        if isinstance(value, PortDataArray):
+            # Per-port diagonal: PortDataArray has dims (f, port)
+            values = np.zeros((num_freqs, num_ports, num_ports), dtype=complex)
+            for i, port_name in enumerate(network_indices):
+                values[:, i, i] = value.sel(port=port_name).values
+            return TerminalPortDataArray(values, coords=coords)
+
+        if isinstance(value, (int, float, complex)):
+            # Uniform scalar → diagonal matrix
+            values = np.zeros((num_freqs, num_ports, num_ports), dtype=complex)
+            for i in range(num_ports):
+                values[:, i, i] = complex(value)
+            return TerminalPortDataArray(values, coords=coords)
+
+        raise TypeError(
+            f"Unsupported type for renormalized_reference_impedance: {type(value).__name__}. "
+            "Expected complex, PortDataArray, TerminalPortDataArray, or 'Z0'."
+        )
 
     def smatrix(
         self,
@@ -349,10 +439,16 @@ class TerminalComponentModelerData(AbstractComponentModelerData, MicrowaveBaseMo
         to support coupled impedances from :class:`.TerminalWavePort`. For
         :class:`.WavePort` and :class:`.LumpedPort`, the impedance matrix is diagonal.
 
+        When :attr:`renormalized_reference_impedance` is set, returns the
+        user-specified impedance instead of the simulation-derived one.
+
         Returns:
             A :class:`.TerminalPortDataArray` containing the complex impedance matrix
             with dimensions (f, port_out, port_in) for each frequency.
         """
+        if self.renormalized_reference_impedance is not None:
+            return self._build_reference_impedance_matrix(self.renormalized_reference_impedance)
+
         from tidy3d.plugins.smatrix.analysis.terminal import port_reference_impedances
 
         return port_reference_impedances(self)
