@@ -597,9 +597,9 @@ class ModeSolver(Tidy3dBaseModel):
         # Compute data on the Yee grid
         mode_solver_data = self._data_on_yee_grid()
         if self._has_microwave_mode_spec or self._has_microwave_terminal_mode_spec:
-            mode_solver_data = MicrowaveModeSolverData(
-                **mode_solver_data.model_dump(exclude={"type"})
-            )
+            data = mode_solver_data.model_dump(exclude={"type", "monitor"})
+            data["monitor"] = mode_solver_data.monitor
+            mode_solver_data = MicrowaveModeSolverData(**data)
 
         # Colocate to grid boundaries if requested
         if self.colocate:

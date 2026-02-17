@@ -1164,6 +1164,88 @@ def test_mode_spec_with_microwave_mode_spec():
         td.MicrowaveModeSpec(num_modes=2, impedance_specs=impedance_specs)
 
 
+def test_mode_spec_preserved_in_mode_solver_data_roundtrip():
+    """Test that MicrowaveModeSpec fields survive the ModeSolverData -> MicrowaveModeSolverData conversion.
+
+    The mode solver internally creates a ModeSolverData (whose monitor field is typed as
+    ModeSolverMonitor) then converts it to MicrowaveModeSolverData. Pydantic v2 serializes
+    nested models based on the declared field type, so model_dump() on ModeSolverData drops
+    subclass-specific fields like impedance_specs. This test verifies the fix preserves them.
+    """
+    from tidy3d.components.data.data_array import ModeIndexDataArray, ScalarModeFieldDataArray
+    from tidy3d.components.microwave.data.monitor_data import MicrowaveModeSolverData
+
+    custom_spec = td.CustomImpedanceSpec(
+        current_spec=td.AxisAlignedCurrentIntegralSpec(center=(0, 0, 0), size=(2, 1, 0), sign="+")
+    )
+
+    # -- MicrowaveModeSpec --
+    mw_spec = td.MicrowaveModeSpec(num_modes=1, impedance_specs=custom_spec)
+    mw_mon = td.MicrowaveModeSolverMonitor(
+        center=(0, 0, 0), size=(2, 0, 6), freqs=[2e14], mode_spec=mw_spec, name="test"
+    )
+
+    x, y, z = [-1, 1, 3], [-2, 0], [-3, -1, 1, 3, 5]
+    grid = td.Grid(boundaries=td.Coords(x=x, y=y, z=z))
+    field_coords = {"x": x[:-1], "y": y[:-1], "z": z[:-1], "f": [2e14], "mode_index": np.arange(1)}
+    field = ScalarModeFieldDataArray(
+        (1 + 1j) * np.random.random((2, 1, 4, 1, 1)), coords=field_coords
+    )
+    n_complex = ModeIndexDataArray(
+        (1 + 1j) * np.random.random((1, 1)), coords={"f": [2e14], "mode_index": np.arange(1)}
+    )
+
+    data = td.ModeSolverData(
+        monitor=mw_mon,
+        Ex=field,
+        Ey=field,
+        Ez=field,
+        Hx=field,
+        Hy=field,
+        Hz=field,
+        n_complex=n_complex,
+        grid_expanded=grid,
+    )
+
+    # This is the conversion pattern used in ModeSolver.data_raw
+    converted = MicrowaveModeSolverData(
+        **data.model_dump(exclude={"type", "monitor"}), monitor=data.monitor
+    )
+    assert isinstance(converted.monitor.mode_spec.impedance_specs, td.CustomImpedanceSpec)
+
+    # -- MicrowaveTerminalModeSpec --
+    from tidy3d.components.microwave.mode_spec import MicrowaveTerminalModeSpec
+
+    terminal_spec = MicrowaveTerminalModeSpec(
+        num_modes=1,
+        impedance_specs={"T0": custom_spec},
+    )
+    terminal_mon = td.MicrowaveModeSolverMonitor(
+        center=(0, 0, 0), size=(2, 0, 6), freqs=[2e14], mode_spec=terminal_spec, name="test"
+    )
+
+    data_terminal = td.ModeSolverData(
+        monitor=terminal_mon,
+        Ex=field,
+        Ey=field,
+        Ez=field,
+        Hx=field,
+        Hy=field,
+        Hz=field,
+        n_complex=n_complex,
+        grid_expanded=grid,
+    )
+
+    converted_terminal = MicrowaveModeSolverData(
+        **data_terminal.model_dump(exclude={"type", "monitor"}), monitor=data_terminal.monitor
+    )
+    assert isinstance(converted_terminal.monitor.mode_spec, MicrowaveTerminalModeSpec)
+    assert "T0" in converted_terminal.monitor.mode_spec.impedance_specs
+    assert isinstance(
+        converted_terminal.monitor.mode_spec.impedance_specs["T0"], td.CustomImpedanceSpec
+    )
+
+
 def test_mode_solver_with_microwave_mode_spec():
     """Test running the mode locally and see if impedance is close to correct."""
 
@@ -1218,6 +1300,10 @@ def test_mode_solver_with_microwave_mode_spec():
     )
     mms = mms.updated_copy(mode_spec=microwave_spec_custom)
     mms_data: td.MicrowaveModeSolverData = mms.data
+
+    # Verify that CustomImpedanceSpec survives the ModeSolverData -> MicrowaveModeSolverData roundtrip
+    stored_specs = mms_data.monitor.mode_spec.impedance_specs
+    assert isinstance(stored_specs[0], td.CustomImpedanceSpec)
 
     # _, ax = plt.subplots(1, 1, tight_layout=True, figsize=(15, 15))
     # mms_data.field_components["Ez"].isel(mode_index=0, f=0).real.plot(ax=ax)
