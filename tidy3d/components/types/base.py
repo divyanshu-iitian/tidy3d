@@ -283,6 +283,7 @@ def _list_to_tuple(v: Any) -> Any:
 
 
 EMField = Literal["Ex", "Ey", "Ez", "Hx", "Hy", "Hz"]
+EMSurfaceField = Literal["E", "H"]
 FieldType = Literal["Ex", "Ey", "Ez", "Hx", "Hy", "Hz"]
 FreqArray = ArrayFloat1D
 ObsGridArray = FreqArray
