@@ -16,7 +16,7 @@ The types of monitors in Tidy3D include:
 * `Mode`_: Records mode coefficient(s) of the field across a 2D plane
 * `Diffraction`_: Records diffraction coefficient(s) in a periodic simulation
 * `Far-field`_: Various monitors for calculating far-field projection and radiation characteristics
-* `Surface`_: Records EM fields on PEC surfaces in a 3D region at specified time or frequency points
+* `Surface`_: Records EM fields on PEC and lossy metal surfaces in a 3D region at specified time or frequency points
 * `Permittivity`_: Records material permittivity properties within a given region
 * `Medium`_: Records material permittivity and permeability properties within a given region
 
@@ -281,7 +281,7 @@ Surface
    tidy3d.SurfaceFieldMonitor
    tidy3d.SurfaceFieldTimeMonitor
 
-The ``SurfaceFieldMonitor`` records electromagnetic fields on PEC (perfect electric conductor) surfaces within a 3D region at specified frequency point(s). The ``SurfaceFieldTimeMonitor`` does the same, except at specified time intervals instead of frequency. These monitors store the normal E and tangential H fields on the PEC surfaces.
+The ``SurfaceFieldMonitor`` records electromagnetic fields on PEC (``PECMedium``) and lossy metal (``LossyMetalMedium``) surfaces within a 3D region at specified frequency point(s). The ``SurfaceFieldTimeMonitor`` does the same, except at specified time intervals instead of frequency. These monitors store the normal E and tangential H fields on these surfaces.
 
 .. code-block:: python
 

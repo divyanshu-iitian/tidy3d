@@ -1063,6 +1063,9 @@ class UnstructuredDataset(Tidy3dBaseModel, np.lib.mixins.NDArrayOperatorsMixin, 
         )
         num_new_points = np.sum(points_off_plane_map)
 
+        if num_new_points == 0:
+            return self.updated_copy()
+
         # create new points id
         new_points_id = np.arange(num_new_points) + num_points
 
@@ -1072,8 +1075,11 @@ class UnstructuredDataset(Tidy3dBaseModel, np.lib.mixins.NDArrayOperatorsMixin, 
         new_points = self.points.sel(index=points_off_plane_map).copy()
         new_points.loc[{"axis": axis}] = 2 * center - new_points.sel(axis=axis)
 
-        # create new cells
-        new_cells = self.cells.copy()
+        # create new cells: only reflect cells that have at least one off-plane
+        # vertex; cells with all vertices on the plane are shared and must not
+        # be duplicated.
+        cells_off_plane = np.any(points_off_plane_map[self.cells.data], axis=-1)
+        new_cells = self.cells.sel(cell_index=cells_off_plane).copy()
         new_points_in_new_cells_map = points_off_plane_map[new_cells]
         new_points_in_new_cells_orig_id = new_cells.data[new_points_in_new_cells_map]
         new_cells.data[new_points_in_new_cells_map] = new_points_id_map[

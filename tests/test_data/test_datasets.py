@@ -905,6 +905,78 @@ def test_triangular_surface_dataset(tmp_path, ds_name, values_type, no_vtk=False
         _ = surf_grid.interp(x=0.5, y=0.5, z=0.5)
 
 
+def test_reflect_all_points_on_plane():
+    """When every boundary point lies on the reflection plane, reflect should
+    return the mesh unchanged (no duplicated cells or points)."""
+    import tidy3d as td
+
+    # flat surface at z=0: all points on the plane
+    points = td.PointDataArray(
+        [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [1.0, 1.0, 0.0]],
+        dims=("index", "axis"),
+    )
+    cells = td.CellDataArray(
+        [[0, 1, 2], [1, 3, 2]],
+        dims=("cell_index", "vertex_index"),
+    )
+    values = td.IndexedDataArray(
+        [1.0, 2.0, 3.0, 4.0],
+        coords={"index": np.arange(4)},
+    )
+    surf = td.TriangularSurfaceDataset(points=points, cells=cells, values=values)
+
+    reflected = surf.reflect(axis=2, center=0.0)
+
+    assert len(reflected.cells) == len(surf.cells)
+    assert len(reflected.points) == len(surf.points)
+    assert np.allclose(reflected.values.data, surf.values.data)
+
+    # cell areas must not change
+    orig_areas = surf.get_cell_volumes()
+    refl_areas = reflected.get_cell_volumes()
+    assert np.allclose(orig_areas, refl_areas)
+
+
+def test_reflect_mixed_on_and_off_plane():
+    """When some cells lie entirely on the reflection plane and others do not,
+    only the off-plane cells should be reflected; on-plane cells must not be
+    duplicated."""
+    import tidy3d as td
+
+    # two triangles: one at z=0 (on-plane), one tilted up
+    points = td.PointDataArray(
+        [
+            [0.0, 0.0, 0.0],  # 0 - on plane
+            [1.0, 0.0, 0.0],  # 1 - on plane
+            [0.0, 1.0, 0.0],  # 2 - on plane
+            [1.0, 1.0, 0.5],  # 3 - off plane
+        ],
+        dims=("index", "axis"),
+    )
+    cells = td.CellDataArray(
+        [[0, 1, 2], [1, 2, 3]],
+        dims=("cell_index", "vertex_index"),
+    )
+    values = td.IndexedDataArray(
+        [1.0, 2.0, 3.0, 4.0],
+        coords={"index": np.arange(4)},
+    )
+    surf = td.TriangularSurfaceDataset(points=points, cells=cells, values=values)
+
+    reflected = surf.reflect(axis=2, center=0.0)
+
+    # original 2 cells + only the off-plane cell reflected = 3 total
+    assert len(reflected.cells) == 3
+
+    # only point 3 is off-plane → 4 original + 1 reflected = 5
+    assert len(reflected.points) == 5
+    assert len(reflected.values) == 5
+
+    # the reflected copy of point 3 should be at z = -0.5
+    reflected_z = reflected.points.sel(axis=2).data
+    assert np.isclose(reflected_z[4], -0.5)
+
+
 @pytest.mark.parametrize("fill_value", [0.23123, "extrapolate"])
 @pytest.mark.parametrize("use_vtk", [True, False])
 @pytest.mark.parametrize("nz", [13, 1])

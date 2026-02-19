@@ -1844,7 +1844,7 @@ class DiffractionMonitor(PlanarMonitor, FreqMonitor):
 
 
 class AbstractSurfaceMonitor(Monitor, ABC):
-    """:class:`Monitor` that records electromagnetic field data as a function of x,y,z on PEC surfaces."""
+    """:class:`Monitor` that records electromagnetic field data as a function of x,y,z on PEC and lossy metal surfaces."""
 
     fields: tuple[EMSurfaceField, ...] = Field(
         ["E", "H"],
@@ -1855,9 +1855,8 @@ class AbstractSurfaceMonitor(Monitor, ABC):
     interval_space: tuple[Literal[1], Literal[1], Literal[1]] = Field(
         (1, 1, 1),
         title="Spatial Interval",
-        description="Number of grid step intervals between monitor recordings. If equal to 1, "
-        "there will be no downsampling. If greater than 1, the step will be applied, but the "
-        "first and last point of the monitor grid are always included.",
+        description="Number of grid step intervals between monitor recordings. "
+        "Only the value of 1 (no downsampling) is currently supported for surface monitors.",
     )
 
     colocate: Literal[True] = Field(
@@ -1882,14 +1881,15 @@ class AbstractSurfaceMonitor(Monitor, ABC):
 
 
 class SurfaceFieldMonitor(AbstractSurfaceMonitor, FreqMonitor):
-    """:class:`Monitor` that records electromagnetic fields in the frequency domain on PEC surfaces.
+    """:class:`Monitor` that records electromagnetic fields in the frequency domain on PEC and lossy metal surfaces.
 
     Notes
     -----
 
         :class:`SurfaceFieldMonitor` objects operate by running a discrete Fourier transform of the fields at a given set of
-        frequencies to perform the calculation "in-place" with the time stepping. These monitors are specifically designed
-        to record fields on PEC (perfect electric conductor) surfaces, storing the normal E and tangential H fields.
+        frequencies to perform the calculation "in-place" with the time stepping. These monitors are designed
+        to record fields on PEC (:class:`PECMedium`) and lossy metal (:class:`LossyMetalMedium`) surfaces,
+        storing the normal E and tangential H fields.
 
     Example
     -------
@@ -1944,13 +1944,14 @@ class SurfaceFieldMonitor(AbstractSurfaceMonitor, FreqMonitor):
 
 
 class SurfaceFieldTimeMonitor(AbstractSurfaceMonitor, TimeMonitor):
-    """:class:`Monitor` that records electromagnetic fields in the time domain on PEC surfaces.
+    """:class:`Monitor` that records electromagnetic fields in the time domain on PEC and lossy metal surfaces.
 
     Notes
     -----
 
         :class:`SurfaceFieldTimeMonitor` objects are best used to monitor the time dependence of the fields
-        on a PEC surface. They can also be used to create “animations” of the field pattern evolution.
+        on PEC (:class:`PECMedium`) and lossy metal (:class:`LossyMetalMedium`) surfaces. They can also be used to create
+        “animations” of the field pattern evolution.
 
         To create an animation, we need to capture the frames at different time instances of the simulation. This can
         be done by using a :class:`SurfaceFieldTimeMonitor`. Usually a FDTD simulation contains a large number of time steps
