@@ -401,18 +401,35 @@ def test_VariantItemFreqRangeMetal_medium():
 
 
 def test_VariantItemFreqRangeMetal_medium_none_frequency_range():
-    """Test that VariantItemFreqRangeMetal.medium_at_range() uses default RF frequency range when frequency_range is None."""
+    """Test that VariantItemFreqRangeMetal.medium_at_range(None) returns equivalent medium to the medium property."""
     variant = VariantItemFreqRangeMetal(conductivity=60.0)
 
-    # Should use default RF frequency range when called with None
+    # medium_at_range(None) should return equivalent medium to medium property
     medium1 = variant.medium_at_range(None)
-    assert isinstance(medium1, LossyMetalMedium)
-    assert medium1.frequency_range == MICROWAVE_FREQUENCY_RANGE
-
-    # medium property should also use default RF frequency range
     medium2 = variant.medium
+
+    # Should have equivalent properties (not necessarily same object since medium is a property)
+    assert isinstance(medium1, LossyMetalMedium)
     assert isinstance(medium2, LossyMetalMedium)
-    assert medium2.frequency_range == MICROWAVE_FREQUENCY_RANGE
+    assert medium1.frequency_range == medium2.frequency_range == MICROWAVE_FREQUENCY_RANGE
+    assert medium1.conductivity == medium2.conductivity == 60.0
+    assert medium1.roughness == medium2.roughness
+    assert medium1.thickness == medium2.thickness
+
+    # Verify fit parameters use enhanced values for default frequency range when fit_param is None
+    assert medium1.fit_param is not None
+    assert medium2.fit_param is not None
+    assert (
+        medium1.fit_param.max_num_poles == medium2.fit_param.max_num_poles == 12
+    )  # Enhanced for wide frequency range
+    assert (
+        medium1.fit_param.frequency_sampling_points
+        == medium2.fit_param.frequency_sampling_points
+        == 50
+    )  # Enhanced for wide frequency range
+    assert (
+        medium1.fit_param.tolerance_rms == medium2.fit_param.tolerance_rms == 1e-3
+    )  # Default value
 
 
 def test_VariantItemFreqRangeMetal_with_optional_params():
@@ -437,6 +454,53 @@ def test_VariantItemFreqRangeMetal_with_optional_params():
     assert medium.roughness == roughness
     assert medium.thickness == 1.0
     assert medium.fit_param == fit_param
+
+    # When custom fit_param is provided, medium_at_range(None) should return equivalent to medium property
+    medium_default = variant.medium_at_range(None)
+    medium_prop = variant.medium
+    # Should have equivalent properties (not necessarily same object since medium is a property)
+    assert (
+        medium_default.frequency_range == medium_prop.frequency_range == MICROWAVE_FREQUENCY_RANGE
+    )
+    assert medium_default.conductivity == medium_prop.conductivity == 60.0
+    assert medium_default.fit_param == medium_prop.fit_param == fit_param
+    assert medium_default.fit_param.max_num_poles == 3  # Custom value
+
+
+def test_VariantItemFreqRangeMetal_fit_param_consistency():
+    """Test that medium and medium_at_range(None) return equivalent mediums with consistent fit parameters."""
+    variant = VariantItemFreqRangeMetal(conductivity=60.0)
+
+    # medium_at_range(None) should return equivalent medium to medium property
+    medium_prop = variant.medium
+    medium_method = variant.medium_at_range(None)
+
+    # Should have equivalent properties (not necessarily same object since medium is a property)
+    assert medium_prop.frequency_range == medium_method.frequency_range == MICROWAVE_FREQUENCY_RANGE
+    assert medium_prop.conductivity == medium_method.conductivity == 60.0
+
+    # Verify fit parameters use enhanced values for default frequency range when fit_param is None
+    assert medium_prop.fit_param is not None
+    assert medium_method.fit_param is not None
+    assert (
+        medium_prop.fit_param.max_num_poles == medium_method.fit_param.max_num_poles == 12
+    )  # Enhanced for wide frequency range
+    assert (
+        medium_prop.fit_param.frequency_sampling_points
+        == medium_method.fit_param.frequency_sampling_points
+        == 50
+    )  # Enhanced for wide frequency range
+    assert (
+        medium_prop.fit_param.tolerance_rms == medium_method.fit_param.tolerance_rms == 1e-3
+    )  # Default value
+
+    # When using a different frequency range, should also use default fit_param
+    medium_custom_range = variant.medium_at_range((1e9, 10e9))
+    assert (
+        medium_custom_range.fit_param is not None
+    )  # LossyMetalMedium creates default via default_factory
+    assert medium_custom_range.fit_param.max_num_poles == 5  # Default value
+    assert medium_custom_range.fit_param.frequency_sampling_points == 20  # Default value
 
 
 def test_VariantItemFreqRangeMetal_summarize_mediums():

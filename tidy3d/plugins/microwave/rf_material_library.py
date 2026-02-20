@@ -87,7 +87,7 @@ class VariantItemFreqRangeDielectric(AbstractVariantItemFreqRange):
         ...,
         title="Loss Tangent",
         description="Loss tangent for lossy dielectric materials. "
-        "If the desired frequency range is outside of the default frequency range, "
+        "If the desired frequency range is outside of the prefitted material's frequency range, "
         "averaged loss tangent data is used to fit a new pole residue medium model.",
     )
 
@@ -95,7 +95,7 @@ class VariantItemFreqRangeDielectric(AbstractVariantItemFreqRange):
         ...,
         title="Real Permittivity",
         description="Real permittivity for lossy dielectric materials. "
-        "If the desired frequency range is outside of the default frequency range, "
+        "If the desired frequency range is outside of the prefitted material's frequency range, "
         "averaged real permittivity data is used to fit a new pole residue medium model.",
     )
 
@@ -283,12 +283,13 @@ class VariantItemFreqRangeMetal(AbstractVariantItemFreqRange):
     @property
     def medium(self) -> LossyMetalMedium:
         """The default medium for this variant (uses default microwave frequency range)."""
-        # Use default microwave frequency range with relaxed fit parameters
+        # Use enhanced fit parameters for the wide default frequency range (0.3-300 GHz)
+        # to ensure good fitting quality. For custom ranges, defaults are sufficient.
         if self.fit_param is None:
             fit_param = SurfaceImpedanceFitterParam(
-                max_num_poles=12,  # Increased from default 5
-                tolerance_rms=1e-3,  # Original default value
-                frequency_sampling_points=50,  # Increased from default 20
+                max_num_poles=12,  # Increased from default 5 for wide frequency range
+                tolerance_rms=1e-3,  # Default value
+                frequency_sampling_points=50,  # Increased from default 20 for wide frequency range
             )
         else:
             fit_param = self.fit_param
@@ -296,13 +297,12 @@ class VariantItemFreqRangeMetal(AbstractVariantItemFreqRange):
         kwargs = {
             "conductivity": self.conductivity,
             "frequency_range": MICROWAVE_FREQUENCY_RANGE,
+            "fit_param": fit_param,  # fit_param is always set (either from self.fit_param or created above)
         }
         if self.roughness is not None:
             kwargs["roughness"] = self.roughness
         if self.thickness is not None:
             kwargs["thickness"] = self.thickness
-        if fit_param is not None:
-            kwargs["fit_param"] = fit_param
 
         return LossyMetalMedium(**kwargs)
 
@@ -314,7 +314,7 @@ class VariantItemFreqRangeMetal(AbstractVariantItemFreqRange):
         ----------
         frequency_range : Optional[FreqBound]
             Frequency range of validity for the medium, specified as (f_min, f_max) in Hz.
-            If None, uses the default microwave frequency range (300 MHz to 300 GHz).
+            If None, returns the default medium (same as ``medium`` property).
 
         Returns
         -------
@@ -328,13 +328,15 @@ class VariantItemFreqRangeMetal(AbstractVariantItemFreqRange):
         ``scaled_surface_impedance_model`` property is first accessed, ensuring accuracy for
         the requested frequency range.
 
-        If ``frequency_range`` is not provided, the default microwave frequency range (300 MHz to 300 GHz)
-        is used, which covers the standard microwave spectrum.
+        If ``frequency_range`` is not provided (None), returns the ``medium`` property directly,
+        avoiding duplicate medium creation.
         """
+        # If no frequency range specified, return the default medium property
         if frequency_range is None:
-            frequency_range = MICROWAVE_FREQUENCY_RANGE
+            return self.medium
 
-        fit_param = self.fit_param  # Use provided fit_param or None for default
+        # Use provided fit_param or None for default
+        fit_param = self.fit_param
 
         kwargs = {
             "conductivity": self.conductivity,
